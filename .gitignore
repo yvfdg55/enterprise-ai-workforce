@@ -6,8 +6,10 @@
 *.crt
 secrets/
 credentials/
-backups/*.sql
-backups/*.dump
+backups/
+data/
+*.dump
+*.sql.gz
 .DS_Store
 .vscode/
 .idea/
