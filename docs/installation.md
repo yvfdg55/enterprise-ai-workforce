@@ -7,7 +7,28 @@
 - مفاتيح الخدمات المطلوبة محليًا فقط.
 - نسخة من `.env.example` باسم `.env`.
 
-## إعداد منصة Paperclip
+## الإعداد الآلي الموصى به
+
+لتنفيذ خطوات التثبيت والتشغيل دفعة واحدة، استخدم السكربت القابل لإعادة التشغيل. يفحص Git وDocker وDocker Compose، ويثبت ما ينقص على Ubuntu/Debian، وينشئ `.env` بصلاحيات `600`، ويستنسخ Paperclip، ويتحقق من Compose، ويشغل الخدمات، ثم يحمّل نموذج `qwen3:8b`:
+
+```bash
+chmod +x scripts/bootstrap.sh
+./scripts/bootstrap.sh
+```
+
+يمكن إعادة تشغيل السكربت بأمان. إذا كانت الأدوات مثبتة فلن يعيد تثبيتها، وإذا كان `.env` موجودًا فلن يستبدله. يتم توليد كلمة مرور قاعدة بيانات عشوائية فقط عندما تكون القيمة ما زالت `CHANGE_TO_LONG_RANDOM_SECRET`.
+
+للتشغيل دون بعض الخطوات الاختيارية:
+
+```bash
+SKIP_PAPERCLIP=1 ./scripts/bootstrap.sh
+SKIP_MODEL_PULL=1 ./scripts/bootstrap.sh
+SKIP_DOCKER_INSTALL=1 ./scripts/bootstrap.sh
+```
+
+يدعم التثبيت التلقائي للحزم نظام Ubuntu/Debian. في الأنظمة الأخرى، ثبّت Git وDocker وDocker Compose يدويًا ثم استخدم `SKIP_DOCKER_INSTALL=1`.
+
+## إعداد منصة Paperclip يدويًا
 
 استنسخ مستودع Paperclip في بيئة العمل المحلية ثم ادخل إلى مجلده:
 
