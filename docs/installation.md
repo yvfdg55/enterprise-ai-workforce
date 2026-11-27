@@ -56,6 +56,8 @@ SKIP_DOCKER_INSTALL=1 ./scripts/bootstrap.sh
 ```bash
 git clone https://github.com/paperclipai/paperclip.git
 cd paperclip
+pnpm install
+pnpm dev
 ```
 
 راجع إعدادات المنصة قبل ربطها بمستودع Enterprise AI Workforce.
