@@ -1,15 +1,69 @@
 departments:
+
   executive:
-    agents: [chief-of-staff, strategy-analyst]
+    manager: chief-of-staff
+    agents:
+      - strategy-analyst
+      - kpi-analyst
+      - executive-researcher
+
   finance:
-    agents: [cfo, financial-analyst, budget-analyst, accounts-payable]
+    manager: cfo-assistant
+    agents:
+      - financial-analyst
+      - budget-analyst
+      - cashflow-analyst
+      - accounts-payable-analyst
+
   hr:
-    agents: [recruitment, hr-analyst, training]
+    manager: hr-manager-assistant
+    agents:
+      - recruitment-analyst
+      - employee-relations-assistant
+      - training-analyst
+
   sales:
-    agents: [lead-research, sales-analyst, crm-assistant]
-  marketing: {agents: [marketing]}
-  operations: {agents: [operations]}
-  procurement: {agents: [procurement]}
-  customer-service: {agents: [customer-service]}
-  it: {agents: [it]}
-  legal: {agents: [legal]}
+    manager: sales-manager-assistant
+    agents:
+      - lead-researcher
+      - sales-analyst
+      - crm-analyst
+      - sales-forecast-analyst
+
+  marketing:
+    manager: marketing-manager-assistant
+    agents:
+      - market-researcher
+      - content-planner
+      - campaign-analyst
+
+  operations:
+    manager: operations-manager-assistant
+    agents:
+      - process-analyst
+      - quality-analyst
+      - operations-reporter
+
+  procurement:
+    manager: procurement-assistant
+    agents:
+      - supplier-researcher
+      - purchasing-analyst
+
+  customer_service:
+    manager: customer-service-assistant
+    agents:
+      - customer-feedback-analyst
+      - complaints-analyst
+
+  it:
+    manager: it-manager-assistant
+    agents:
+      - it-support-analyst
+      - infrastructure-analyst
+
+  legal:
+    manager: legal-assistant
+    agents:
+      - contract-reviewer
+      - compliance-analyst
