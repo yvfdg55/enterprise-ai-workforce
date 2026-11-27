@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    env_file: .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [ai-workforce]
+
+  redis:
+    image: redis:7-alpine
+    networks: [ai-workforce]
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks: [ai-workforce]
+
+volumes:
+  postgres_data:
+  qdrant_data:
+
+networks:
+  ai-workforce:

@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets/
+credentials/
+backups/*.sql
+backups/*.dump
+.DS_Store
+.vscode/
+.idea/
+__pycache__/
+node_modules/
