@@ -1,6 +1,72 @@
+version: "1.0"
+
 group:
-  name: enterprise-ai-workforce
-  environment: development
-  default_locale: ar
-  audit_enabled: true
-  human_approval_required_for_high_impact_actions: true
+  id: enterprise-holding
+  name:
+    ar: مجموعة الشركات
+    en: Enterprise Holding Group
+
+  default_language: ar
+  supported_languages:
+    - ar
+    - en
+
+  governance:
+    decision_owner: human
+    agent_autonomy: advisory_only
+    cross_company_access: explicit_grant
+
+  reporting:
+    group_executive: group-chief-of-staff
+    frequency: daily
+
+companies:
+  - id: company-a
+    name: Company A
+    status: planned
+    departments:
+      - executive
+      - finance
+      - hr
+      - sales
+      - marketing
+      - operations
+      - procurement
+      - customer-service
+      - it
+      - legal
+
+  - id: company-b
+    name: Company B
+    status: planned
+    departments:
+      - executive
+      - finance
+      - hr
+      - sales
+      - operations
+      - it
+
+  - id: company-c
+    name: Company C
+    status: planned
+    departments:
+      - executive
+      - finance
+      - sales
+      - operations
+
+group_office:
+  agents:
+    - group-chief-of-staff
+    - group-financial-analyst
+    - group-strategy-analyst
+
+  permitted_data:
+    - approved_group_kpis
+    - consolidated_reports
+
+  prohibited_data:
+    - unrestricted_company_records
+    - employee_personal_files
+    - confidential_contracts
