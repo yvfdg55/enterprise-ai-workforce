@@ -1,0 +1,15 @@
+departments:
+  executive:
+    agents: [chief-of-staff, strategy-analyst]
+  finance:
+    agents: [cfo, financial-analyst, budget-analyst, accounts-payable]
+  hr:
+    agents: [recruitment, hr-analyst, training]
+  sales:
+    agents: [lead-research, sales-analyst, crm-assistant]
+  marketing: {agents: [marketing]}
+  operations: {agents: [operations]}
+  procurement: {agents: [procurement]}
+  customer-service: {agents: [customer-service]}
+  it: {agents: [it]}
+  legal: {agents: [legal]}

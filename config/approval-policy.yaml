@@ -1,0 +1,15 @@
+approval_policy:
+  default: human_review
+  required_for:
+    - financial_transfer
+    - contract_signature
+    - external_publication
+    - employee_record_change
+    - permission_change
+    - production_data_deletion
+  approver_resolution: department_owner
+  audit_all_decisions: true
+  allow_agent_execution_without_approval:
+    - read_only_analysis
+    - draft_generation
+    - internal_classification

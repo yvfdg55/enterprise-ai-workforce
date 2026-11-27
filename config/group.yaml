@@ -1,0 +1,6 @@
+group:
+  name: enterprise-ai-workforce
+  environment: development
+  default_locale: ar
+  audit_enabled: true
+  human_approval_required_for_high_impact_actions: true

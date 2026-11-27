@@ -1,0 +1,15 @@
+models:
+  default:
+    provider: openai-compatible
+    model: gpt-4.1-mini
+    temperature: 0.2
+  analysis:
+    provider: openai-compatible
+    model: gpt-4.1
+    temperature: 0.1
+  embedding:
+    provider: openai-compatible
+    model: text-embedding-3-small
+routing:
+  sensitive_data: analysis
+  routine_tasks: default
