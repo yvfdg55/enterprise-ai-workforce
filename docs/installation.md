@@ -95,12 +95,15 @@ docker compose ps
 cd deployment
 cp .env.example .env
 chmod 600 .env
+# عدّل PAPERCLIP_IMAGE وQDRANT_IMAGE وOLLAMA_IMAGE وCADDY_IMAGE والأسرار أولًا
 docker compose config
-docker compose up -d --build
+docker compose --profile local-ai up -d --build
 ./scripts/healthcheck.sh
 ```
 
-تتوفر خدمة Caddy محليًا على `http://127.0.0.1:18080`. لإنشاء نسخة احتياطية مضغوطة من قاعدة البيانات:
+يستخدم النشر Paperclip بوضع مصادق عليه، ويعرض Caddy على المنفذين `80` و`443`. ملف `Caddyfile` يوجّه Paperclip إلى الخدمة الرئيسية وطلبات `/workflows/*` إلى LangGraph. ملف Ollama يستخدم profile باسم `local-ai`؛ احذف `--profile local-ai` إذا كان النشر يعتمد على مزودي النماذج السحابيين فقط.
+
+لإنشاء نسخة احتياطية مضغوطة من قاعدة البيانات:
 
 ```bash
 ./scripts/backup.sh
