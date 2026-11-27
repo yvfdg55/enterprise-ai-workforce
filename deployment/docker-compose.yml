@@ -110,6 +110,8 @@ services:
     image: ${CADDY_IMAGE:?Set a pinned Caddy image}
     container_name: eaw-caddy
     restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
     ports:
       - "80:80"
       - "443:443"

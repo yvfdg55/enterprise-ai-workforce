@@ -1,12 +1,5 @@
-{$PAPERCLIP_DOMAIN:localhost} {
-    encode gzip
+{$DOMAIN} {
+    encode zstd gzip
 
-    @langgraph path /health /ready /workflows/*
-    handle @langgraph {
-        reverse_proxy langgraph:8000
-    }
-
-    handle {
-        reverse_proxy paperclip:3100
-    }
+    reverse_proxy paperclip:3100
 }

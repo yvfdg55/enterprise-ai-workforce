@@ -101,7 +101,7 @@ docker compose --profile local-ai up -d --build
 ./scripts/healthcheck.sh
 ```
 
-يستخدم النشر Paperclip بوضع مصادق عليه، ويعرض Caddy على المنفذين `80` و`443`. ملف `Caddyfile` يوجّه Paperclip إلى الخدمة الرئيسية وطلبات `/workflows/*` إلى LangGraph. ملف Ollama يستخدم profile باسم `local-ai`؛ احذف `--profile local-ai` إذا كان النشر يعتمد على مزودي النماذج السحابيين فقط.
+يستخدم النشر Paperclip بوضع مصادق عليه، ويعرض Caddy على النطاق الموجود في `DOMAIN` والمنفذين `80` و`443`. يوجّه Caddy الطلبات العامة إلى Paperclip فقط، بينما تبقى LangGraph داخل شبكة `backend` ولا تُعرّض مباشرة للإنترنت. ملف Ollama يستخدم profile باسم `local-ai`؛ احذف `--profile local-ai` إذا كان النشر يعتمد على مزودي النماذج السحابيين فقط.
 
 لإنشاء نسخة احتياطية مضغوطة من قاعدة البيانات:
 
