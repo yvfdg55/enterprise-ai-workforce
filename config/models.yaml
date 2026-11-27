@@ -1,15 +1,52 @@
-models:
-  default:
-    provider: openai-compatible
-    model: gpt-4.1-mini
-    temperature: 0.2
-  analysis:
-    provider: openai-compatible
-    model: gpt-4.1
-    temperature: 0.1
-  embedding:
-    provider: openai-compatible
-    model: text-embedding-3-small
+version: "1.0"
+
+providers:
+
+  local:
+    type: openai_compatible
+    base_url: http://ollama:11434/v1
+    api_key: local-placeholder
+
+  cloud_openai:
+    type: openai
+    api_key_env: OPENAI_API_KEY
+
+  cloud_anthropic:
+    type: anthropic
+    api_key_env: ANTHROPIC_API_KEY
+
 routing:
-  sensitive_data: analysis
-  routine_tasks: default
+
+  sensitive:
+    default_provider: local
+    allowed_providers:
+      - local
+
+  financial_analysis:
+    default_provider: local
+    cloud_fallback: disabled
+
+  hr_personal_data:
+    default_provider: local
+    cloud_fallback: disabled
+
+  legal_documents:
+    default_provider: local
+    cloud_fallback: disabled
+
+  general_research:
+    default_provider: cloud_openai
+    allow_local_fallback: true
+
+  content_drafting:
+    default_provider: cloud_anthropic
+    allow_local_fallback: true
+
+  summarization:
+    default_provider: local
+    allow_cloud_fallback: true
+
+governance:
+  external_data_transfer_requires_policy_check: true
+  redact_personal_information: true
+  record_provider_usage: true
