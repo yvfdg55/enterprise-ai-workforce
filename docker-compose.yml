@@ -52,6 +52,25 @@ services:
     networks:
       - internal
 
+  langgraph:
+    build:
+      context: ./runtime/langgraph
+    container_name: eaw-langgraph
+    restart: unless-stopped
+    environment:
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434/v1}
+      DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-ar}
+      AGENT_AUTONOMY: ${AGENT_AUTONOMY:-advisory_only}
+    depends_on:
+      - app-db
+      - redis
+      - qdrant
+      - ollama
+    ports:
+      - "127.0.0.1:18000:8000"
+    networks:
+      - internal
+
 volumes:
   app-db-data:
   redis-data:

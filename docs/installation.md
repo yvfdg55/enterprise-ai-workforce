@@ -87,6 +87,22 @@ docker compose up -d
 docker compose ps
 ```
 
+يتضمن Compose خدمة LangGraph المستقلة باسم `eaw-langgraph`، وتُبنى تلقائيًا من `runtime/langgraph/`. لاختبار نقطة الصحة محليًا:
+
+```bash
+curl http://127.0.0.1:18000/health
+```
+
+لتنفيذ سير عمل مالي تجريبي:
+
+```bash
+curl -X POST http://127.0.0.1:18000/workflows/financial-review \
+  -H 'Content-Type: application/json' \
+  -d '{"company_id":"company-a","input":{}}'
+```
+
+يرسل Paperclip المهام إلى LangGraph، بينما تبقى النتائج استشارية وتتطلب موافقة بشرية وفق `config/approval-policy.yaml`.
+
 ## تحميل نموذج الذكاء المحلي
 
 بعد التأكد من أن حاوية Ollama تعمل، حمّل النموذج المحلي المعتمد:
