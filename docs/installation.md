@@ -87,6 +87,27 @@ docker compose up -d
 docker compose ps
 ```
 
+## تشغيل بيئة النشر
+
+توجد ملفات النشر المعزولة داخل `deployment/`. شغّلها من مجلد `deployment` حتى تُستخدم ملفات Caddy وتهيئة النشر الصحيحة:
+
+```bash
+cd deployment
+cp .env.example .env
+chmod 600 .env
+docker compose config
+docker compose up -d --build
+./scripts/healthcheck.sh
+```
+
+تتوفر خدمة Caddy محليًا على `http://127.0.0.1:18080`. لإنشاء نسخة احتياطية مضغوطة من قاعدة البيانات:
+
+```bash
+./scripts/backup.sh
+```
+
+تُحفظ النسخ في `deployment/backups/`، وهذا المسار مستثنى من Git.
+
 يتضمن Compose خدمة LangGraph المستقلة باسم `eaw-langgraph`، وتُبنى تلقائيًا من `runtime/langgraph/`. لاختبار نقطة الصحة محليًا:
 
 ```bash
