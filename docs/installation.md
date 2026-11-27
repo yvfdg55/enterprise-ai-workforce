@@ -3,8 +3,20 @@
 ## المتطلبات
 
 - Docker وDocker Compose.
+- Git.
 - مفاتيح الخدمات المطلوبة محليًا فقط.
 - نسخة من `.env.example` باسم `.env`.
+
+## إعداد منصة Paperclip
+
+استنسخ مستودع Paperclip في بيئة العمل المحلية ثم ادخل إلى مجلده:
+
+```bash
+git clone https://github.com/paperclipai/paperclip.git
+cd paperclip
+```
+
+راجع إعدادات المنصة قبل ربطها بمستودع Enterprise AI Workforce.
 
 ## إعداد البيئة
 
