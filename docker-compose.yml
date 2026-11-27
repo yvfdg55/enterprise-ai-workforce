@@ -1,24 +1,64 @@
+name: enterprise-ai-workforce
+
 services:
-  postgres:
-    image: postgres:16-alpine
-    env_file: .env
+
+  app-db:
+    image: pgvector/pgvector:pg17
+    container_name: eaw-database
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${APP_DB}
+      POSTGRES_USER: ${APP_DB_USER}
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-    networks: [ai-workforce]
+      - app-db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${APP_DB_USER} -d ${APP_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
 
   redis:
     image: redis:7-alpine
-    networks: [ai-workforce]
+    container_name: eaw-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    networks:
+      - internal
 
   qdrant:
-    image: qdrant/qdrant:latest
+    image: ${QDRANT_IMAGE:-qdrant/qdrant:latest}
+    container_name: eaw-qdrant
+    restart: unless-stopped
     volumes:
-      - qdrant_data:/qdrant/storage
-    networks: [ai-workforce]
+      - qdrant-data:/qdrant/storage
+    networks:
+      - internal
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: eaw-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama-data:/root/.ollama
+    expose:
+      - "11434"
+    networks:
+      - internal
 
 volumes:
-  postgres_data:
-  qdrant_data:
+  app-db-data:
+  redis-data:
+  qdrant-data:
+  ollama-data:
 
 networks:
-  ai-workforce:
+  internal:
+    driver: bridge
+    internal: true
