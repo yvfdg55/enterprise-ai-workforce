@@ -37,4 +37,11 @@ docker exec -it eaw-ollama ollama pull qwen3:8b
 docker exec -it eaw-ollama ollama list
 ```
 
+لتشغيل النموذج تفاعليًا واختباره من داخل حاوية Ollama:
+
+```bash
+docker exec -it eaw-ollama \
+  ollama run qwen3:8b
+```
+
 راجع ملفات `config/` قبل ربط أي نظام إنتاجي، ولا تضع الأسرار داخل Git. قبل الإنتاج، استبدل كلمات المرور التجريبية وثبّت إصدارات صور الخدمات بعد اختبارها.
