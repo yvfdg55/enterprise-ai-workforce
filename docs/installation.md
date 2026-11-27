@@ -60,6 +60,14 @@ pnpm install
 pnpm dev
 ```
 
+وبديلًا عن التشغيل المحلي عبر `pnpm dev`، يمكن تشغيل Paperclip باستخدام Docker Compose من داخل مجلد Paperclip:
+
+```bash
+docker compose -f docker/docker-compose.yml up --build
+```
+
+استخدم طريقة تشغيل واحدة فقط في كل مرة؛ لا تشغّل `pnpm dev` وCompose معًا إذا كانا يستخدمان المنافذ نفسها.
+
 راجع إعدادات المنصة قبل ربطها بمستودع Enterprise AI Workforce.
 
 ## إعداد البيئة
