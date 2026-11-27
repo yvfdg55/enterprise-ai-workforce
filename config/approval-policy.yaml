@@ -1,15 +1,64 @@
-approval_policy:
-  default: human_review
-  required_for:
-    - financial_transfer
-    - contract_signature
-    - external_publication
-    - employee_record_change
-    - permission_change
-    - production_data_deletion
-  approver_resolution: department_owner
-  audit_all_decisions: true
-  allow_agent_execution_without_approval:
-    - read_only_analysis
-    - draft_generation
-    - internal_classification
+version: "1.0"
+
+default_policy:
+  mode: advisory_only
+
+  agent_permissions:
+    read: scoped
+    analyze: true
+    recommend: true
+    draft: true
+    execute: false
+    modify_source_records: false
+    external_communication: false
+
+  approval_required: true
+
+actions:
+
+  financial_transactions:
+    agent_access: denied
+    human_execution: required
+
+  employee_hiring:
+    agent_access: recommend_only
+    human_decision: required
+
+  employee_termination:
+    agent_access: recommend_only
+    human_decision: required
+
+  contract_signing:
+    agent_access: denied
+    human_execution: required
+
+  supplier_selection:
+    agent_access: recommend_only
+    human_decision: required
+
+  marketing_publication:
+    agent_access: draft_only
+    human_approval: required
+
+  customer_messages:
+    agent_access: draft_only
+    human_approval: required
+
+  database_changes:
+    agent_access: denied
+    human_execution: required
+
+  report_generation:
+    agent_access: allowed
+    source_scope: authorized_only
+
+  internal_research:
+    agent_access: allowed
+    source_scope: authorized_only
+
+security:
+  default_deny: true
+  audit_all_requests: true
+  log_model_usage: true
+  log_data_sources: true
+  prevent_cross_company_access: true
