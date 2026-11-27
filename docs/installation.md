@@ -9,14 +9,27 @@
 
 ## الإعداد الآلي الموصى به
 
-لتنفيذ خطوات التثبيت والتشغيل دفعة واحدة، استخدم السكربت القابل لإعادة التشغيل. يفحص Git وDocker وDocker Compose، ويثبت ما ينقص على Ubuntu/Debian، وينشئ `.env` بصلاحيات `600`، ويستنسخ Paperclip، ويتحقق من Compose، ويشغل الخدمات، ثم يحمّل نموذج `qwen3:8b`:
+لتنفيذ خطوات التثبيت والتشغيل دفعة واحدة، استخدم السكربت المناسب لنظام التشغيل. يفحص Git وDocker وDocker Compose، ويثبت ما ينقص، وينشئ `.env`، ويستنسخ Paperclip، ويتحقق من Compose، ويشغل الخدمات، ثم يحمّل نموذج `qwen3:8b`.
+
+### Linux وmacOS
 
 ```bash
 chmod +x scripts/bootstrap.sh
 ./scripts/bootstrap.sh
 ```
 
-يمكن إعادة تشغيل السكربت بأمان. إذا كانت الأدوات مثبتة فلن يعيد تثبيتها، وإذا كان `.env` موجودًا فلن يستبدله. يتم توليد كلمة مرور قاعدة بيانات عشوائية فقط عندما تكون القيمة ما زالت `CHANGE_TO_LONG_RANDOM_SECRET`.
+يدعم سكربت Bash توزيعات Linux الشائعة عبر مدير الحزم المتاح (`apt`, `dnf`, `yum`, `pacman`, أو `apk`) ويدعم macOS عبر Homebrew وDocker Desktop. يمكن إعادة تشغيله بأمان؛ فإذا كانت الأدوات مثبتة فلن يعيد تثبيتها، وإذا كان `.env` موجودًا فلن يستبدله. يتم توليد كلمة مرور قاعدة بيانات عشوائية فقط عندما تكون القيمة ما زالت `CHANGE_TO_LONG_RANDOM_SECRET`.
+
+### Windows PowerShell
+
+شغّل PowerShell من مجلد المستودع:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\bootstrap.ps1
+```
+
+يستخدم السكربت WinGet لتثبيت Git وDocker Desktop عند الحاجة، ثم يبدأ Docker Desktop وينفذ بقية الخطوات. يتطلب Windows 10/11 توفر WinGet، ويمكن تثبيت Docker Desktop يدويًا إذا لم يكن WinGet متاحًا.
 
 للتشغيل دون بعض الخطوات الاختيارية:
 
@@ -26,7 +39,15 @@ SKIP_MODEL_PULL=1 ./scripts/bootstrap.sh
 SKIP_DOCKER_INSTALL=1 ./scripts/bootstrap.sh
 ```
 
-يدعم التثبيت التلقائي للحزم نظام Ubuntu/Debian. في الأنظمة الأخرى، ثبّت Git وDocker وDocker Compose يدويًا ثم استخدم `SKIP_DOCKER_INSTALL=1`.
+وفي Windows:
+
+```powershell
+.\scripts\bootstrap.ps1 -SkipPaperclip
+.\scripts\bootstrap.ps1 -SkipModelPull
+.\scripts\bootstrap.ps1 -SkipDockerInstall
+```
+
+إذا كان النظام لا يطابق هذه المنصات، ثبّت Git وDocker وDocker Compose يدويًا ثم نفذ خطوات الإعداد الموجودة أدناه.
 
 ## إعداد منصة Paperclip يدويًا
 

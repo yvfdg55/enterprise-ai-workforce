@@ -28,20 +28,42 @@ as_root() {
 }
 
 install_base_packages() {
-  if ! command -v apt-get >/dev/null 2>&1; then
-    fail "Automatic package installation currently supports Ubuntu/Debian only. Install Git, curl, ca-certificates, and Docker Compose manually, then set SKIP_DOCKER_INSTALL=1."
-  fi
-
   local missing=()
-  command -v ca-certificates >/dev/null 2>&1 || true
   command -v curl >/dev/null 2>&1 || missing+=(curl)
   command -v git >/dev/null 2>&1 || missing+=(git)
   command -v openssl >/dev/null 2>&1 || missing+=(openssl)
   [[ "${#missing[@]}" -eq 0 ]] && return
 
   log "Installing base packages"
-  as_root apt-get update
-  as_root apt-get install -y ca-certificates "${missing[@]}"
+  case "$(uname -s)" in
+    Darwin)
+      if ! command -v brew >/dev/null 2>&1; then
+        log "Homebrew not found; installing Homebrew"
+        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        eval "$(/opt/homebrew/bin/brew shellenv 2>/dev/null || /usr/local/bin/brew shellenv)"
+      fi
+      brew install "${missing[@]}"
+      ;;
+    Linux)
+      if command -v apt-get >/dev/null 2>&1; then
+        as_root apt-get update
+        as_root apt-get install -y ca-certificates "${missing[@]}"
+      elif command -v dnf >/dev/null 2>&1; then
+        as_root dnf install -y ca-certificates "${missing[@]}"
+      elif command -v yum >/dev/null 2>&1; then
+        as_root yum install -y ca-certificates "${missing[@]}"
+      elif command -v pacman >/dev/null 2>&1; then
+        as_root pacman -Sy --noconfirm ca-certificates "${missing[@]}"
+      elif command -v apk >/dev/null 2>&1; then
+        as_root apk add ca-certificates "${missing[@]}"
+      else
+        fail "No supported Linux package manager found. Install Git, curl, and OpenSSL manually."
+      fi
+      ;;
+    *)
+      fail "Unsupported shell OS. Use scripts/bootstrap.ps1 on Windows, or install Git, curl, and OpenSSL manually."
+      ;;
+  esac
 }
 
 install_docker() {
@@ -51,15 +73,39 @@ install_docker() {
   fi
 
   if ! command -v docker >/dev/null 2>&1; then
-    log "Docker not found; installing Docker Engine and Compose plugin"
-    curl -fsSL https://get.docker.com | as_root sh
+    case "$(uname -s)" in
+      Darwin)
+        log "Docker not found; installing Docker Desktop with Homebrew"
+        command -v brew >/dev/null 2>&1 || fail "Homebrew is required on macOS."
+        brew install --cask docker
+        open -a Docker
+        ;;
+      Linux)
+        log "Docker not found; installing Docker Engine and Compose plugin"
+        curl -fsSL https://get.docker.com | as_root sh
+        ;;
+      *)
+        fail "Unsupported shell OS for Docker installation. Use scripts/bootstrap.ps1 on Windows."
+        ;;
+    esac
   fi
 
   command -v docker >/dev/null 2>&1 || fail "Docker installation did not complete."
 
   if ! docker compose version >/dev/null 2>&1; then
-    warn "Docker Compose plugin is missing; installing Docker packages again."
-    curl -fsSL https://get.docker.com | as_root sh
+    case "$(uname -s)" in
+      Darwin)
+        warn "Docker Desktop is still starting; waiting for Docker Compose."
+        for _ in $(seq 1 60); do
+          docker compose version >/dev/null 2>&1 && break
+          sleep 2
+        done
+        ;;
+      Linux)
+        warn "Docker Compose plugin is missing; installing Docker packages again."
+        curl -fsSL https://get.docker.com | as_root sh
+        ;;
+    esac
   fi
 
   docker compose version >/dev/null 2>&1 || fail "Docker Compose is not available."
