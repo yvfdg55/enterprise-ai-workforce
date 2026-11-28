@@ -1,0 +1,16 @@
+.git
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/__pycache__
+**/*.py[cod]
+**/backups
+**/data
+**/secrets
+**/credentials
+**/*.dump
+**/*.sql.gz
+.venv
+venv

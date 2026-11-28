@@ -11,10 +11,13 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 3100
+      SERVE_UI: "true"
       PAPERCLIP_HOME: /paperclip
+      DATABASE_URL: "postgres://${APP_DB_USER}:${APP_DB_PASSWORD}@app-db:5432/${APP_DB}"
       PAPERCLIP_PUBLIC_URL: ${PAPERCLIP_PUBLIC_URL}
       PAPERCLIP_DEPLOYMENT_MODE: authenticated
       PAPERCLIP_DEPLOYMENT_EXPOSURE: private
+      DO_NOT_TRACK: "1"
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       PAPERCLIP_TOOL_ACTION_SIGNING_SECRET: ${PAPERCLIP_TOOL_ACTION_SIGNING_SECRET}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -32,8 +35,12 @@ services:
 
     stop_grace_period: 90s
 
+    depends_on:
+      app-db:
+        condition: service_healthy
+
   app-db:
-    image: pgvector/pgvector:pg17
+    image: ${PGVECTOR_IMAGE:?Set a pinned pgvector image digest}
     container_name: eaw-app-db
     restart: unless-stopped
 
@@ -57,7 +64,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    image: ${REDIS_IMAGE:?Set a pinned Redis image digest}
     container_name: eaw-redis
     restart: unless-stopped
     command: redis-server --appendonly yes
@@ -106,12 +113,42 @@ services:
     networks:
       - backend
 
+  api-gateway:
+    build:
+      context: ..
+      dockerfile: runtime/api/Dockerfile
+      args:
+        PYTHON_BASE_IMAGE: ${PYTHON_BASE_IMAGE:?Set a pinned Python base image digest}
+    container_name: eaw-api-gateway
+    restart: unless-stopped
+    environment:
+      EAW_DEMO_MODE: ${EAW_DEMO_MODE:-false}
+    expose:
+      - "8000"
+    networks:
+      - backend
+
+  console:
+    build:
+      context: ..
+      dockerfile: apps/console/Dockerfile
+      args:
+        NODE_BASE_IMAGE: ${NODE_BASE_IMAGE:?Set a pinned Node base image digest}
+        NGINX_BASE_IMAGE: ${NGINX_BASE_IMAGE:?Set a pinned Nginx base image digest}
+    container_name: eaw-console
+    restart: unless-stopped
+    expose:
+      - "8080"
+    networks:
+      - proxy
+
   caddy:
-    image: ${CADDY_IMAGE:?Set a pinned Caddy image}
+    image: ${CADDY_IMAGE:?Set a pinned Caddy image digest}
     container_name: eaw-caddy
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN}
+      PAPERCLIP_DOMAIN: ${PAPERCLIP_DOMAIN}
     ports:
       - "80:80"
       - "443:443"
@@ -125,12 +162,18 @@ services:
     depends_on:
       - paperclip
       - langgraph
+      - api-gateway
+      - console
 
 volumes:
   paperclip-data:
+    name: eaw-paperclip-data
   app-db-data:
+    name: eaw-app-db-data
   redis-data:
+    name: eaw-redis-data
   qdrant-data:
+    name: eaw-qdrant-data
   ollama-data:
   caddy-data:
   caddy-config:

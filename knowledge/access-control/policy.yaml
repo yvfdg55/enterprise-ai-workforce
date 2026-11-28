@@ -1,0 +1,64 @@
+version: "1.0"
+
+policy:
+  default_decision: deny
+  enforce_company_scope: true
+  apply_filter_before_vector_search: true
+  deny_documents_missing_required_metadata: true
+  required_document_metadata:
+    - company_id
+    - collection
+    - classification
+    - source_id
+
+company_agents:
+  identity_source: authenticated_paperclip_agent_context
+  default_company_access: assigned_company_only
+  cross_company_access: explicit_grant_only
+  explicit_grants: []
+  allowed_classifications:
+    - internal
+    - confidential
+  prohibited_classifications:
+    - restricted
+
+shared_group_knowledge:
+  group_office_only: true
+  permitted_collections:
+    - approved_group_kpis
+    - consolidated_reports
+  requires_explicit_approval: true
+  required_document_metadata:
+    - group_approved
+    - approved_by
+    - approved_at
+    - source_company_ids
+  deny_if_contains:
+    - employee_personal_files
+    - customer_personal_data
+    - unrestricted_company_records
+    - confidential_contracts
+
+companies:
+  company-a:
+    collections:
+      - company-a-finance
+      - company-a-hr
+      - company-a-sales
+      - company-a-operations
+  company-b:
+    collections:
+      - company-b-finance
+      - company-b-hr
+      - company-b-sales
+      - company-b-operations
+  company-c:
+    collections:
+      - company-c-finance
+      - company-c-sales
+      - company-c-operations
+
+audit:
+  log_access_decisions: true
+  log_document_ids_only: true
+  never_log_document_contents: true

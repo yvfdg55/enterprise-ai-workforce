@@ -71,6 +71,37 @@ services:
     networks:
       - internal
 
+  api-gateway:
+    build:
+      context: .
+      dockerfile: runtime/api/Dockerfile
+      args:
+        PYTHON_BASE_IMAGE: ${PYTHON_BASE_IMAGE:-python:3.12-slim}
+    container_name: eaw-api-gateway
+    restart: unless-stopped
+    environment:
+      EAW_DEMO_MODE: ${EAW_DEMO_MODE:-false}
+    expose:
+      - "8000"
+    networks:
+      - internal
+
+  console:
+    build:
+      context: .
+      dockerfile: apps/console/Dockerfile
+      args:
+        NODE_BASE_IMAGE: ${NODE_BASE_IMAGE:-node:22-alpine}
+        NGINX_BASE_IMAGE: ${NGINX_BASE_IMAGE:-nginxinc/nginx-unprivileged:stable-alpine}
+    container_name: eaw-console
+    restart: unless-stopped
+    depends_on:
+      - api-gateway
+    ports:
+      - "127.0.0.1:18080:8080"
+    networks:
+      - internal
+
 volumes:
   app-db-data:
   redis-data:

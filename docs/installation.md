@@ -7,9 +7,9 @@
 - مفاتيح الخدمات المطلوبة محليًا فقط.
 - نسخة من `.env.example` باسم `.env`.
 
-## الإعداد الآلي الموصى به
+## تشغيل محلي سريع للتجربة فقط
 
-لتنفيذ خطوات التثبيت والتشغيل دفعة واحدة، استخدم السكربت المناسب لنظام التشغيل. يفحص Git وDocker وDocker Compose، ويثبت ما ينقص، وينشئ `.env`، ويستنسخ Paperclip، ويتحقق من Compose، ويشغل الخدمات، ثم يحمّل نموذج `qwen3:8b`.
+السكربتات التالية مخصصة لبيئة تطوير محلية. قد تثبت Docker على الجهاز وتشغّل Compose الموجود في جذر المستودع. لا تستخدمها كنشر إنتاجي؛ فهي لا تضبط النطاق أو صور الخدمات ببصمات ثابتة ولا تنشئ شركات أو وكلاء Paperclip داخل المنصة.
 
 ### Linux وmacOS
 
@@ -18,7 +18,7 @@ chmod +x scripts/bootstrap.sh
 ./scripts/bootstrap.sh
 ```
 
-يدعم سكربت Bash توزيعات Linux الشائعة عبر مدير الحزم المتاح (`apt`, `dnf`, `yum`, `pacman`, أو `apk`) ويدعم macOS عبر Homebrew وDocker Desktop. يمكن إعادة تشغيله بأمان؛ فإذا كانت الأدوات مثبتة فلن يعيد تثبيتها، وإذا كان `.env` موجودًا فلن يستبدله. يتم توليد كلمة مرور قاعدة بيانات عشوائية فقط عندما تكون القيمة ما زالت `CHANGE_TO_LONG_RANDOM_SECRET`.
+يدعم سكربت Bash مديري الحزم الشائعين في Linux وHomebrew على macOS. قد يستخدم Linux برنامج التثبيت الرسمي لـDocker عند غيابه. إذا كان `.env` موجودًا فلن يستبدله، لكن قد تُحمّل الخدمة نموذج Ollama محليًا بعد التشغيل.
 
 ### Windows PowerShell
 
@@ -70,16 +70,16 @@ docker compose -f docker/docker-compose.yml up --build
 
 راجع إعدادات المنصة قبل ربطها بمستودع Enterprise AI Workforce.
 
-## إعداد البيئة
+## إعداد البيئة المحلية
 
-أنشئ ملف البيئة المحلي واضبط صلاحياته قبل إضافة كلمات المرور ومفاتيح API. لا تضع القيم الحقيقية في `.env.example` ولا ترفع ملف `.env` إلى Git.
+هذا القسم خاص بـCompose المحلي في جذر المستودع، وليس بإعداد `deployment/`. لا تضع القيم الحقيقية في `.env.example` ولا ترفع ملف `.env` إلى Git.
 
 ```bash
 cp .env.example .env
 chmod 600 .env
 ```
 
-عدّل كلمات المرور ومفاتيح API أولًا، ثم تحقق من ملف Compose وشغّل الخدمات:
+بعد إضافة كلمة مرور محلية قوية، تحقق من Compose وشغّل خدمات التطوير:
 
 ```bash
 docker compose config
@@ -87,29 +87,46 @@ docker compose up -d
 docker compose ps
 ```
 
+تعرض واجهة EAW Console محليًا على `http://127.0.0.1:18080`، ويمرر خادم الواجهة `/api/*` إلى بوابة EAW على الشبكة الداخلية. افتراضيًا `EAW_DEMO_MODE=false` وتكون بيانات الأعمال مغلقة. لعرض بيانات اصطناعية فقط، اضبط `EAW_DEMO_MODE=true` في `.env` قبل التشغيل؛ القرارات في هذا الوضع محاكاة داخل الذاكرة ولا تنفذ أي إجراء. لا تستخدم وضع Demo مع بيانات حقيقية.
+
 ## تشغيل بيئة النشر
 
 توجد ملفات النشر المعزولة داخل `deployment/`. شغّلها من مجلد `deployment` حتى تُستخدم ملفات Caddy وتهيئة النشر الصحيحة:
 
 ```bash
 cd deployment
-cp .env.example .env
-chmod 600 .env
-# عدّل PAPERCLIP_IMAGE وQDRANT_IMAGE وOLLAMA_IMAGE وCADDY_IMAGE والأسرار أولًا
+./scripts/prepare-env.sh
+# اضبط DOMAIN وPAPERCLIP_DOMAIN وPAPERCLIP_PUBLIC_URL وصور التشغيل والبناء على قيم حقيقية ومثبتة
+./scripts/preflight.sh
 docker compose config
 docker compose --profile local-ai up -d --build
 ./scripts/healthcheck.sh
 ```
 
-يستخدم النشر Paperclip بوضع مصادق عليه، ويعرض Caddy على النطاق الموجود في `DOMAIN` والمنفذين `80` و`443`. يوجّه Caddy الطلبات العامة إلى Paperclip فقط، بينما تبقى LangGraph داخل شبكة `backend` ولا تُعرّض مباشرة للإنترنت. ملف Ollama يستخدم profile باسم `local-ai`؛ احذف `--profile local-ai` إذا كان النشر يعتمد على مزودي النماذج السحابيين فقط.
+يقدم Caddy واجهة EAW Console على `https://DOMAIN`، ويمرر `/api/*` إلى API Gateway، ويقدم واجهة Paperclip على المضيف المنفصل `https://PAPERCLIP_DOMAIN`. يتطلب ذلك اسمي DNS خاصين يشيران إلى المضيف نفسه. يبقى Paperclip بوضع مصادق عليه وLangGraph داخليًا على شبكة `backend`. هذه الشبكة وحدها لا تجعل نقطة Caddy خاصة؛ قيّد المنفذين بجدار ناري أو VPN وقائمة سماح قبل ربط نطاق عام. ملف Ollama يستخدم profile باسم `local-ai`؛ احذف `--profile local-ai` إذا كان النشر يعتمد على مزودي النماذج السحابيين فقط. يجب توفير بصمات SHA-256 مختبرة لكل صور التشغيل والبناء.
 
-لإنشاء نسخة احتياطية مضغوطة من قاعدة البيانات:
+`EAW_DEMO_MODE=false` هو الإعداد الافتراضي؛ في هذه الحالة يظل API الخاص ببيانات الأعمال مغلقًا (503) إلى حين تنفيذ وربط هوية موثوقة وموائم Paperclip واختبارهما. يمكن تشغيل وضع العرض الاصطناعي فقط بضبط `EAW_DEMO_MODE=true` في البيئة، وعندها تظهر بيانات توضيحية موسومة ومحاكاة موافقة داخل الذاكرة. لا تستخدم Demo مع بيانات أو حسابات حقيقية، ولا تعتبر تشغيل الواجهة دليلًا على اتصال التكاملات.
+
+لاختبار صحة Paperclip وEAW Console والبوابة عبر النطاقين المُعدّين:
+
+```bash
+./scripts/healthcheck.sh
+```
+
+لإنشاء نسخة متناسقة، يوقف السكربت الخدمات التي تكتب بيانات مؤقتًا، ثم يحفظ قاعدة البيانات وبيانات Paperclip وفهرس المعرفة وRedis. يعيد تشغيل الخدمات التي كانت تعمل قبل النسخ. تُحفظ النسخ في `deployment/backups/` بصلاحيات مقيدة، وهذا المسار مستثنى من Git.
 
 ```bash
 ./scripts/backup.sh
 ```
 
-تُحفظ النسخ في `deployment/backups/`، وهذا المسار مستثنى من Git.
+استعادة النسخة تستبدل قاعدة البيانات والبيانات الدائمة الحالية، لذلك تتطلب مسار النسخة وخيار تأكيد صريح:
+
+```bash
+./scripts/restore.sh ./backups/<timestamp> --confirm
+./scripts/healthcheck.sh
+```
+
+احتفظ بنسخة آمنة من `deployment/.env` منفصلة عن Git؛ فهي تحتوي مفاتيح التوقيع وكلمات المرور اللازمة لاستعادة الخدمة، ولا ترفعها إلى المستودع.
 
 يتضمن Compose خدمة LangGraph المستقلة باسم `eaw-langgraph`، وتُبنى تلقائيًا من `runtime/langgraph/`. لاختبار نقطة الصحة محليًا:
 
@@ -125,7 +142,21 @@ curl -X POST http://127.0.0.1:18000/workflows/financial-review \
   -d '{"company_id":"company-a","input":{}}'
 ```
 
-يرسل Paperclip المهام إلى LangGraph، بينما تبقى النتائج استشارية وتتطلب موافقة بشرية وفق `config/approval-policy.yaml`.
+ملف `config/approval-policy.yaml` يصف السياسة المطلوبة فقط؛ لا يُفعّل الموافقات داخل Paperclip تلقائيًا، ولم يُختبر تكامل LangGraph مع API الخاص بـPaperclip بعد.
+
+## إنشاء وكلاء Paperclip بعد تهيئة المنصة
+
+يتطلب Bootstrap عنوان Paperclip ورمز API صالحًا ومعرّف شركة موجودًا. يتطلب `opencode_local` أيضًا نموذجًا بصيغة `provider/model` ووجود OpenCode وإعداد المزود في بيئة التنفيذ نفسها. لم تُضمّن صورة Paperclip هنا OpenCode، لذلك لا تنفذ الإنشاء الفعلي قبل توفير/اختبار بيئة تشغيل الوكيل وتحديد النموذج.
+
+```bash
+export PAPERCLIP_BASE_URL="https://<your-private-hostname>"
+export PAPERCLIP_COMPANY_ID="<existing-company-id>"
+export PAPERCLIP_TOKEN="<board-api-token>"
+export PAPERCLIP_OPENCODE_MODEL="<provider/model>"
+python3 ../bootstrap/create_agents.py --config ../agents/company-a.yaml
+```
+
+تتحقق المعاينة دون `--apply` من الترتيب والحمولة ولا تنشئ وكلاء. أضف `--apply` فقط بعد اختبار الوصول والموافقة على الإنشاء من لوحة Paperclip. المطابقة المتكررة تستخدم `metadata.templateId`.
 
 ## تحميل نموذج الذكاء المحلي
 
