@@ -1,4 +1,5 @@
-ARG NODE_BASE_IMAGE
+ARG NODE_BASE_IMAGE=node:22-alpine
+ARG NGINX_BASE_IMAGE=nginxinc/nginx-unprivileged:stable-alpine
 FROM ${NODE_BASE_IMAGE} AS build
 WORKDIR /src/apps/console
 
@@ -8,7 +9,6 @@ RUN pnpm install --frozen-lockfile
 COPY apps/console/ ./
 RUN pnpm build
 
-ARG NGINX_BASE_IMAGE
 FROM ${NGINX_BASE_IMAGE}
 COPY --from=build /src/apps/console/dist/ /usr/share/nginx/html/
 COPY apps/console/nginx.conf /etc/nginx/conf.d/default.conf
