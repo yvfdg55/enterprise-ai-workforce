@@ -17,12 +17,14 @@ from app.workflows.sales_analysis import run_sales_analysis
 from runtime.audit import AuditEvent, AuditStore
 from runtime.rate_limit import RateLimiter
 from runtime.security import Principal, authorize_company, require_principal
+from runtime.observability import install_observability
 
 app = FastAPI(
     title="Enterprise AI Workforce - LangGraph Runtime",
     version="1.0.0",
     description="Specialized workflows runtime. Paperclip remains responsible for agent and task management.",
 )
+install_observability(app, "eaw-langgraph")
 
 _audit_store: AuditStore | None = None
 _rate_limiter: RateLimiter | None = None

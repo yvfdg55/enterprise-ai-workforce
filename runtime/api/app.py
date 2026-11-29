@@ -17,6 +17,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from runtime.security import Principal, authenticate, authorize_company
+from runtime.observability import install_observability
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEMO_COMPANY_ID = "company-a"
@@ -27,6 +28,7 @@ app = FastAPI(
     version="1.0.0",
     description="Tenant-scoped read API; synthetic demo data only when EAW_DEMO_MODE=true.",
 )
+install_observability(app, "eaw-api")
 
 INTEGRATION_NAMES = (
     "trusted_identity",
