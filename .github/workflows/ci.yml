@@ -118,5 +118,6 @@ jobs:
           bash -n deployment/scripts/k8s-preflight.sh
           bash -n deployment/scripts/staging-smoke.sh
           bash -n deployment/scripts/staging-recovery-drill.sh
+          bash -n deployment/scripts/staging-validate.sh
       - name: Validate Kubernetes safety contracts
         run: python -m unittest tests.test_k8s_manifests -v

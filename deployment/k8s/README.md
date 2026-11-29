@@ -42,6 +42,14 @@ ENV_FILE=/path/to/staging.env deployment/scripts/staging-smoke.sh
 
 This test requires Docker/Compose and real staging images or build access; it is intentionally not reported as executed from environments without Docker.
 
+For the complete environment validation entry point, use:
+
+```sh
+deployment/scripts/staging-validate.sh --env-file /path/to/staging.env
+```
+
+It validates required production variables, immutable image digests, authentication and non-Demo mode, Compose rendering, core service readiness, Paperclip, Console, and container status. Add `--with-recovery` only when the target is an isolated Staging environment and you explicitly want the destructive backup/restore drill. Add `--keep` for post-test inspection.
+
 ## Backup and restore drill
 
 The recovery drill creates a database sentinel, runs the encrypted/controlled backup path configured for the environment, mutates the sentinel, performs the destructive restore, and verifies that the original value returns. It requires an explicit confirmation variable and must only be run against an isolated Staging environment:

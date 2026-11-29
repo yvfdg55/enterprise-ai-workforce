@@ -63,6 +63,15 @@ class KubernetesManifestTests(unittest.TestCase):
         self.assertIn("EAW_DEMO_MODE", text)
         self.assertIn("sentinel_restored=true", text)
 
+    def test_staging_validation_requires_auth_and_immutable_images(self) -> None:
+        script = ROOT / "deployment" / "scripts" / "staging-validate.sh"
+        self.assertTrue(script.stat().st_mode & stat.S_IXUSR)
+        text = script.read_text(encoding="utf-8")
+        self.assertIn("EAW_REQUIRE_AUTH", text)
+        self.assertIn("EAW_DEMO_MODE", text)
+        self.assertIn("@sha256:", text)
+        self.assertIn("staging-smoke.sh", text)
+
 
 if __name__ == "__main__":
     unittest.main()
