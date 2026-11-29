@@ -116,5 +116,7 @@ jobs:
           test "$(grep -c 'kind: NetworkPolicy' /tmp/eaw-k8s.yaml)" -ge 2
           ! grep -q '^kind: Secret$' /tmp/eaw-k8s.yaml
           bash -n deployment/scripts/k8s-preflight.sh
+          bash -n deployment/scripts/staging-smoke.sh
+          bash -n deployment/scripts/staging-recovery-drill.sh
       - name: Validate Kubernetes safety contracts
         run: python -m unittest tests.test_k8s_manifests -v

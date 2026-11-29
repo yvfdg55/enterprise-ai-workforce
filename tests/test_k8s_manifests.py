@@ -55,6 +55,14 @@ class KubernetesManifestTests(unittest.TestCase):
         self.assertIn("EAW_DEMO_MODE:-false", text)
         self.assertIn("down --remove-orphans", text)
 
+    def test_recovery_drill_requires_explicit_confirmation_and_restores_sentinel(self) -> None:
+        script = ROOT / "deployment" / "scripts" / "staging-recovery-drill.sh"
+        self.assertTrue(script.stat().st_mode & stat.S_IXUSR)
+        text = script.read_text(encoding="utf-8")
+        self.assertIn("STAGING_RECOVERY_DRILL", text)
+        self.assertIn("EAW_DEMO_MODE", text)
+        self.assertIn("sentinel_restored=true", text)
+
 
 if __name__ == "__main__":
     unittest.main()

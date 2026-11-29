@@ -41,3 +41,15 @@ ENV_FILE=/path/to/staging.env deployment/scripts/staging-smoke.sh
 ```
 
 This test requires Docker/Compose and real staging images or build access; it is intentionally not reported as executed from environments without Docker.
+
+## Backup and restore drill
+
+The recovery drill creates a database sentinel, runs the encrypted/controlled backup path configured for the environment, mutates the sentinel, performs the destructive restore, and verifies that the original value returns. It requires an explicit confirmation variable and must only be run against an isolated Staging environment:
+
+```sh
+STAGING_RECOVERY_DRILL=true \
+ENV_FILE=/path/to/staging.env \
+deployment/scripts/staging-recovery-drill.sh
+```
+
+The script prints the backup path and measured restore duration (`rto_seconds`). The repository does not claim an RPO/RTO result until this drill is run against the real Staging services and the result is recorded by the release operator.
