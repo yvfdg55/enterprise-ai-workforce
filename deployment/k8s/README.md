@@ -31,3 +31,13 @@ kubectl -n eaw rollout status deployment/eaw-paperclip
 ```
 
 The baseline includes default-deny ingress/egress, restricted Pod Security labels, non-root containers, read-only application filesystems where supported, probes, PVCs, and disruption budgets. Network policies assume an `ingress-nginx` namespace; adapt that selector to the approved ingress controller before rollout.
+
+## Compose staging smoke test
+
+For a Docker-based staging host, run the integration smoke test with a staging `.env` file. It refuses `EAW_DEMO_MODE=true`, validates Compose interpolation, waits for PostgreSQL, Redis, and Qdrant readiness, then builds and checks LangGraph and the API gateway. Services are removed automatically unless `KEEP_STAGING=true`:
+
+```sh
+ENV_FILE=/path/to/staging.env deployment/scripts/staging-smoke.sh
+```
+
+This test requires Docker/Compose and real staging images or build access; it is intentionally not reported as executed from environments without Docker.

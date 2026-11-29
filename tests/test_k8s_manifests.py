@@ -47,6 +47,14 @@ class KubernetesManifestTests(unittest.TestCase):
         mode = (ROOT / "deployment" / "scripts" / "k8s-preflight.sh").stat().st_mode
         self.assertTrue(mode & stat.S_IXUSR)
 
+    def test_staging_smoke_test_is_executable_and_fails_closed_for_demo(self) -> None:
+        script = ROOT / "deployment" / "scripts" / "staging-smoke.sh"
+        self.assertTrue(script.stat().st_mode & stat.S_IXUSR)
+        text = script.read_text(encoding="utf-8")
+        self.assertIn("EAW_DEMO_MODE", text)
+        self.assertIn("EAW_DEMO_MODE:-false", text)
+        self.assertIn("down --remove-orphans", text)
+
 
 if __name__ == "__main__":
     unittest.main()
