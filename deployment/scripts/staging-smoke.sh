@@ -41,9 +41,27 @@ wait_for() {
   return 1
 }
 
+wait_for_http() {
+  local service="$1" url="$2" attempts="${3:-30}"
+  local container_id network_name
+  container_id="$("${COMPOSE[@]}" ps -q "${service}")"
+  network_name="$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' "${container_id}")"
+  for ((i=1; i<=attempts; i++)); do
+    if docker run --rm --network "${network_name}" "${SMOKE_CURL_IMAGE:-curlimages/curl:8.12.1}" \
+      --fail --silent --max-time 3 "${url}" >/dev/null 2>&1; then
+      printf '%s: ready\n' "${service}"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Timed out waiting for ${service}" >&2
+  "${COMPOSE[@]}" logs --tail=80 "${service}" >&2 || true
+  return 1
+}
+
 wait_for app-db 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 wait_for redis 'redis-cli ping | grep -qx PONG'
-wait_for qdrant 'command -v curl >/dev/null && curl --fail --silent http://127.0.0.1:6333/readyz'
+wait_for_http qdrant 'http://qdrant:6333/readyz'
 
 "${COMPOSE[@]}" up -d --build langgraph api-gateway
 wait_for langgraph 'python -c "import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/health\", timeout=3)"'

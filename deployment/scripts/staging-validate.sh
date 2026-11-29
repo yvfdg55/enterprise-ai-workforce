@@ -89,8 +89,26 @@ wait_for_exec() {
   return 1
 }
 
-wait_for_exec paperclip 'command -v curl >/dev/null && curl --fail --silent http://127.0.0.1:3100/api/health'
-wait_for_exec console 'command -v wget >/dev/null && wget --spider --quiet http://127.0.0.1:8080/'
+wait_for_http() {
+  local service="$1" url="$2" attempts="${3:-30}"
+  local container_id network_name
+  container_id="$("${COMPOSE[@]}" ps -q "${service}")"
+  network_name="$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' "${container_id}")"
+  for ((i=1; i<=attempts; i++)); do
+    if docker run --rm --network "${network_name}" "${SMOKE_CURL_IMAGE:-curlimages/curl:8.12.1}" \
+      --fail --silent --max-time 3 "${url}" >/dev/null 2>&1; then
+      printf '%s: ready\n' "${service}"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Timed out waiting for ${service}" >&2
+  "${COMPOSE[@]}" logs --tail=100 "${service}" >&2 || true
+  return 1
+}
+
+wait_for_http paperclip 'http://paperclip:3100/api/health'
+wait_for_http console 'http://console:8080/'
 "${COMPOSE[@]}" ps
 
 if [[ "${WITH_RECOVERY}" == "true" ]]; then
