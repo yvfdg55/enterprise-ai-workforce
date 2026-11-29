@@ -97,7 +97,8 @@ services:
 
   langgraph:
     build:
-      context: ../runtime/langgraph
+      context: ..
+      dockerfile: runtime/langgraph/Dockerfile
     container_name: eaw-langgraph
     restart: unless-stopped
     environment:

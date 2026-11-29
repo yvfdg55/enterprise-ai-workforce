@@ -9,6 +9,7 @@ COPY runtime/api/requirements.txt /tmp/requirements.txt
 RUN python -m pip install --no-cache-dir --requirement /tmp/requirements.txt
 
 COPY --chown=65532:65532 runtime/api /app/runtime/api
+COPY --chown=65532:65532 runtime/__init__.py runtime/security.py /app/runtime/
 COPY --chown=65532:65532 config/group.yaml /app/config/group.yaml
 COPY --chown=65532:65532 agents/company-a.yaml /app/agents/company-a.yaml
 
