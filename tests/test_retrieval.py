@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "runtime" / "langgraph"))
-from app.retrieval import build_qdrant_filter
+from app.retrieval import QdrantRetriever, build_qdrant_filter
 from app.tenant_access import AccessDenied
 
 
@@ -38,6 +38,36 @@ class QdrantFilterTests(unittest.TestCase):
             build_qdrant_filter(principal_kind="unknown", company_id="company-a")
         with self.assertRaises(AccessDenied):
             build_qdrant_filter(principal_kind="company_agent")
+
+    def test_http_search_always_sends_tenant_filter(self) -> None:
+        class Response:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"result": [{"id": "r1", "payload": {"company_id": "company-a"}}]}
+
+        class Client:
+            def __init__(self):
+                self.url = None
+                self.payload = None
+
+            def post(self, url, json):
+                self.url = url
+                self.payload = json
+                return Response()
+
+        client = Client()
+        rows = QdrantRetriever("https://qdrant.internal").search(
+            collection="company-a-docs",
+            query_vector=[0.1, 0.2],
+            principal_kind="company_agent",
+            company_id="company-a",
+            client=client,
+        )
+        self.assertEqual(rows[0]["payload"]["company_id"], "company-a")
+        self.assertIn("filter", client.payload)
+        self.assertIn("company-a", str(client.payload["filter"]))
 
 
 if __name__ == "__main__":
