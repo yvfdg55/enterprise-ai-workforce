@@ -105,6 +105,8 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434/v1}
       DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-ar}
       AGENT_AUTONOMY: ${AGENT_AUTONOMY:-advisory_only}
+      EAW_DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@app-db:5432/${APP_DB}
+      EAW_AUDIT_REQUIRED: ${EAW_AUDIT_REQUIRED:-true}
     depends_on:
       - app-db
       - redis

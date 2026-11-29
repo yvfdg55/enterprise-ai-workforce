@@ -11,7 +11,8 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
 RUN addgroup --system --gid 65532 eaw && adduser --system --uid 65532 --gid 65532 eaw
 COPY --chown=65532:65532 runtime/langgraph/app ./app
-COPY --chown=65532:65532 runtime/__init__.py runtime/security.py /app/runtime/
+COPY --chown=65532:65532 runtime/__init__.py runtime/security.py runtime/audit.py /app/runtime/
+COPY --chown=65532:65532 database/schemas /app/database/schemas
 USER 65532:65532
 
 EXPOSE 8000
