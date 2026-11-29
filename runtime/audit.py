@@ -5,7 +5,7 @@ import json
 import os
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -71,3 +71,53 @@ class AuditStore:
             )
             connection.commit()
         return event_id
+
+    def get_idempotent(
+        self, key: str, actor_subject: str, company_id: str
+    ) -> tuple[str, dict[str, Any]] | None:
+        with self._connect(self._dsn) as connection:
+            self._ensure_schema(connection)
+            row = connection.execute(
+                """
+                SELECT request_hash, response
+                FROM eaw_idempotency_keys
+                WHERE idempotency_key = %s AND actor_subject = %s AND company_id = %s
+                  AND expires_at > now()
+                """,
+                (key, actor_subject, company_id),
+            ).fetchone()
+        if row is None:
+            return None
+        return str(row[0]), dict(row[1])
+
+    def put_idempotent(
+        self,
+        key: str,
+        actor_subject: str,
+        company_id: str,
+        request_hash: str,
+        response: dict[str, Any],
+        ttl_seconds: int = 86400,
+    ) -> None:
+        if not key or len(key) > 200:
+            raise ValueError("Idempotency-Key must be between 1 and 200 characters")
+        expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds)
+        with self._connect(self._dsn) as connection:
+            self._ensure_schema(connection)
+            connection.execute(
+                """
+                INSERT INTO eaw_idempotency_keys
+                    (idempotency_key, actor_subject, company_id, request_hash, response, expires_at)
+                VALUES (%s, %s, %s, %s, %s::jsonb, %s)
+                ON CONFLICT (idempotency_key, actor_subject, company_id) DO NOTHING
+                """,
+                (
+                    key,
+                    actor_subject,
+                    company_id,
+                    request_hash,
+                    json.dumps(response, ensure_ascii=False),
+                    expires_at,
+                ),
+            )
+            connection.commit()
