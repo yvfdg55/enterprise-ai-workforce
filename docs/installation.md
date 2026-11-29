@@ -146,7 +146,7 @@ curl -X POST http://127.0.0.1:18000/workflows/financial-review \
 
 ## إنشاء وكلاء Paperclip بعد تهيئة المنصة
 
-يتطلب Bootstrap عنوان Paperclip ورمز API صالحًا ومعرّف شركة موجودًا. يتطلب `opencode_local` أيضًا نموذجًا بصيغة `provider/model` ووجود OpenCode وإعداد المزود في بيئة التنفيذ نفسها. لم تُضمّن صورة Paperclip هنا OpenCode، لذلك لا تنفذ الإنشاء الفعلي قبل توفير/اختبار بيئة تشغيل الوكيل وتحديد النموذج.
+يتطلب الإنشاء الفعلي باستخدام `--apply` عنوان Paperclip ورمز API صالحًا ومعرّف شركة موجودًا. المعاينة دون `--apply` لا تتصل بـPaperclip ولا تحتاج بيانات دخوله، لكنها تتطلب نموذجًا بصيغة `provider/model` لقوالب `opencode_local`. يتطلب التشغيل الفعلي أيضًا وجود OpenCode وإعداد المزود في بيئة تنفيذ الوكيل نفسها. لم تُضمّن صورة Paperclip هنا OpenCode، لذلك لا تنفذ الإنشاء الفعلي قبل توفير/اختبار بيئة تشغيل الوكيل وتحديد النموذج.
 
 ```bash
 export PAPERCLIP_BASE_URL="https://<your-private-hostname>"

@@ -59,8 +59,8 @@ def ordered_agents(agents):
 
 
 def main(config_path, apply, opencode_model=None):
-    if not COMPANY_ID:
-        raise ValueError("PAPERCLIP_COMPANY_ID is required")
+    if apply and not COMPANY_ID:
+        raise ValueError("PAPERCLIP_COMPANY_ID is required when --apply is used")
 
     if apply and not TOKEN:
         raise ValueError("PAPERCLIP_TOKEN is required")
