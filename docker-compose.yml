@@ -64,6 +64,9 @@ services:
       AGENT_AUTONOMY: ${AGENT_AUTONOMY:-advisory_only}
       EAW_DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@app-db:5432/${APP_DB}
       EAW_AUDIT_REQUIRED: ${EAW_AUDIT_REQUIRED:-true}
+      EAW_REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      EAW_RATE_LIMIT_PER_MINUTE: ${EAW_RATE_LIMIT_PER_MINUTE:-60}
+      EAW_RATE_LIMIT_REQUIRED: ${EAW_RATE_LIMIT_REQUIRED:-true}
     depends_on:
       - app-db
       - redis

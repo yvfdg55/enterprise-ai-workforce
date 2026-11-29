@@ -15,6 +15,7 @@ from app.workflows.executive_report import run_executive_report
 from app.workflows.financial_review import run_financial_review
 from app.workflows.sales_analysis import run_sales_analysis
 from runtime.audit import AuditEvent, AuditStore
+from runtime.rate_limit import RateLimiter
 from runtime.security import Principal, authorize_company, require_principal
 
 app = FastAPI(
@@ -24,6 +25,7 @@ app = FastAPI(
 )
 
 _audit_store: AuditStore | None = None
+_rate_limiter: RateLimiter | None = None
 
 
 def _get_audit_store() -> AuditStore:
@@ -31,6 +33,13 @@ def _get_audit_store() -> AuditStore:
     if _audit_store is None:
         _audit_store = AuditStore.from_environment()
     return _audit_store
+
+
+def _get_rate_limiter() -> RateLimiter:
+    global _rate_limiter
+    if _rate_limiter is None:
+        _rate_limiter = RateLimiter.from_environment()
+    return _rate_limiter
 
 
 class WorkflowRequest(BaseModel):
@@ -61,6 +70,7 @@ def execute_workflow(
     if len(idempotency_key) > 200:
         raise HTTPException(status_code=400, detail="Idempotency-Key is too long")
     company_id = authorize_company(principal, request.company_id)
+    _get_rate_limiter().check(principal, company_id)
     request_hash = hashlib.sha256(
         json.dumps(
             {"workflow": workflow_name, "company_id": company_id, "input": request.input},
