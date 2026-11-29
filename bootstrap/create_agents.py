@@ -58,6 +58,28 @@ def ordered_agents(agents):
     return result
 
 
+def pause_agent(agent_id, headers, template_id):
+    response = requests.post(
+        f"{BASE_URL}/api/agents/{agent_id}/pause",
+        params={"companyId": COMPANY_ID},
+        headers=headers,
+        json={},
+        timeout=30
+    )
+    response.raise_for_status()
+
+    result = response.json()
+    paused_agent = (
+        result.get("agent", result)
+        if isinstance(result, dict)
+        else {}
+    )
+    if paused_agent.get("status") != "paused":
+        raise RuntimeError(
+            f"Paperclip did not confirm that {template_id} is paused"
+        )
+
+
 def main(config_path, apply, opencode_model=None):
     if apply and not COMPANY_ID:
         raise ValueError("PAPERCLIP_COMPANY_ID is required when --apply is used")
@@ -100,7 +122,7 @@ def main(config_path, apply, opencode_model=None):
         )
 
         existing_by_template = {
-            a["metadata"]["templateId"]: a["id"]
+            a["metadata"]["templateId"]: a
             for a in roster
             if isinstance(a.get("metadata"), dict)
             and a["metadata"].get("templateId")
@@ -111,11 +133,12 @@ def main(config_path, apply, opencode_model=None):
     for agent in agents:
         parent_key = agent.get("reports_to")
 
-        parent_id = (
-            created.get(parent_key)
-            or existing_by_template.get(parent_key)
-            if parent_key else None
-        )
+        parent_id = None
+        if parent_key:
+            parent_id = created.get(parent_key)
+            if not parent_id:
+                existing_parent = existing_by_template.get(parent_key)
+                parent_id = existing_parent.get("id") if existing_parent else None
 
         if parent_key and not parent_id:
             raise ValueError(
@@ -178,8 +201,15 @@ def main(config_path, apply, opencode_model=None):
             continue
 
         if agent["id"] in existing_by_template:
-            print("SKIP: Agent already exists")
-            created[agent["id"]] = existing_by_template[agent["id"]]
+            existing_agent = existing_by_template[agent["id"]]
+            existing_id = existing_agent["id"]
+            if existing_agent.get("status") != "paused":
+                print("PAUSING:", agent["id"])
+                pause_agent(existing_id, headers, agent["id"])
+                print("PAUSED:", agent["id"])
+            else:
+                print("SKIP: Agent already exists and is paused")
+            created[agent["id"]] = existing_id
             continue
 
         response = requests.post(
@@ -193,11 +223,22 @@ def main(config_path, apply, opencode_model=None):
         response.raise_for_status()
 
         result = response.json()
-        agent_id = result["id"]
+        created_agent = (
+            result.get("agent", result)
+            if isinstance(result, dict)
+            else {}
+        )
+        agent_id = created_agent.get("id")
+        if not agent_id:
+            raise RuntimeError(
+                "Paperclip created the agent but did not return its ID"
+            )
 
         created[agent["id"]] = agent_id
 
-        print("CREATED:", agent_id)
+        print("CREATED:", agent["id"])
+        pause_agent(agent_id, headers, agent["id"])
+        print("PAUSED:", agent["id"])
 
     print("\nBootstrap completed.")
 

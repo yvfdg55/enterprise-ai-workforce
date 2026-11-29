@@ -146,17 +146,21 @@ curl -X POST http://127.0.0.1:18000/workflows/financial-review \
 
 ## إنشاء وكلاء Paperclip بعد تهيئة المنصة
 
-يتطلب الإنشاء الفعلي باستخدام `--apply` عنوان Paperclip ورمز API صالحًا ومعرّف شركة موجودًا. المعاينة دون `--apply` لا تتصل بـPaperclip ولا تحتاج بيانات دخوله، لكنها تتطلب نموذجًا بصيغة `provider/model` لقوالب `opencode_local`. يتطلب التشغيل الفعلي أيضًا وجود OpenCode وإعداد المزود في بيئة تنفيذ الوكيل نفسها. لم تُضمّن صورة Paperclip هنا OpenCode، لذلك لا تنفذ الإنشاء الفعلي قبل توفير/اختبار بيئة تشغيل الوكيل وتحديد النموذج.
+تحدد قوالب `agents/company-a.yaml` النموذج `openai/gpt-5.2-codex` كقيمة إعداد فقط؛ لا يضيف ذلك مفتاح API أو اتصالًا بمزود. يتطلب `--apply` عنوان Paperclip ورمز Board API صالحًا ومعرّف شركة موجودًا. أما المعاينة دون `--apply` فلا تتصل بـPaperclip ولا تحتاج بيانات دخوله.
 
 ```bash
 export PAPERCLIP_BASE_URL="https://<your-private-hostname>"
 export PAPERCLIP_COMPANY_ID="<existing-company-id>"
 export PAPERCLIP_TOKEN="<board-api-token>"
-export PAPERCLIP_OPENCODE_MODEL="<provider/model>"
+# معاينة فقط — لا تنشئ وكلاء ولا تتصل بـPaperclip
 python3 ../bootstrap/create_agents.py --config ../agents/company-a.yaml
+# التطبيق بعد مراجعة المعاينة والتأكد من الهدف
+python3 ../bootstrap/create_agents.py --config ../agents/company-a.yaml --apply
 ```
 
-تتحقق المعاينة دون `--apply` من الترتيب والحمولة ولا تنشئ وكلاء. أضف `--apply` فقط بعد اختبار الوصول والموافقة على الإنشاء من لوحة Paperclip. المطابقة المتكررة تستخدم `metadata.templateId`.
+يعطّل Bootstrap نبضات الوكلاء (`heartbeat.enabled=false`) ويطلب إيقاف كل وكيل فور إنشائه؛ ويتحقق من رد Paperclip بأن حالته `paused`. عند إعادة التشغيل، تمنع `metadata.templateId` التكرار، وتُوقف القوالب المطابقة غير المتوقفة لاستكمال تطبيق سابق انقطع. الوكلاء الموجودون بلا علامة القالب — مثل وكيل عام قائم — لا يُعدّلون.
+
+لا يربط اختيار النموذج مزودًا ولا يثبت أن التنفيذ يعمل. يجب إعداد OpenCode/Runner وبيانات اتصال المزود واختبارها منفصلًا قبل استئناف أي وكيل؛ هذه المتطلبات غير مثبتة في بيئة التطوير الحالية.
 
 ## تحميل نموذج الذكاء المحلي
 
