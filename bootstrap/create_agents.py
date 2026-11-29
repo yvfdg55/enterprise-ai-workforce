@@ -1,8 +1,20 @@
 import os
 import json
 import argparse
+import sys
+from pathlib import Path
 import requests
 import yaml
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+from runtime.paperclip import PaperclipClient, PaperclipContractError
+
+
+def _paperclip_request(method, url, **kwargs):
+    if method.upper() == "GET":
+        return requests.get(url, **kwargs)
+    return requests.post(url, **kwargs)
 
 BASE_URL = os.getenv(
     "PAPERCLIP_BASE_URL",
@@ -58,28 +70,6 @@ def ordered_agents(agents):
     return result
 
 
-def pause_agent(agent_id, headers, template_id):
-    response = requests.post(
-        f"{BASE_URL}/api/agents/{agent_id}/pause",
-        params={"companyId": COMPANY_ID},
-        headers=headers,
-        json={},
-        timeout=30
-    )
-    response.raise_for_status()
-
-    result = response.json()
-    paused_agent = (
-        result.get("agent", result)
-        if isinstance(result, dict)
-        else {}
-    )
-    if paused_agent.get("status") != "paused":
-        raise RuntimeError(
-            f"Paperclip did not confirm that {template_id} is paused"
-        )
-
-
 def main(config_path, apply, opencode_model=None):
     if apply and not COMPANY_ID:
         raise ValueError("PAPERCLIP_COMPANY_ID is required when --apply is used")
@@ -99,27 +89,12 @@ def main(config_path, apply, opencode_model=None):
         )
     agents = ordered_agents(agents)
 
-    headers = {
-        "Authorization": f"Bearer {TOKEN or 'DRY-RUN'}",
-        "Content-Type": "application/json"
-    }
-
     existing_by_template = {}
+    paperclip = None
 
     if apply:
-        response = requests.get(
-            f"{BASE_URL}/api/companies/"
-            f"{COMPANY_ID}/agents",
-            headers=headers,
-            timeout=30
-        )
-        response.raise_for_status()
-
-        result = response.json()
-        roster = (
-            result if isinstance(result, list)
-            else result.get("agents", [])
-        )
+        paperclip = PaperclipClient(BASE_URL, TOKEN, COMPANY_ID, request=_paperclip_request)
+        roster = paperclip.list_agents()
 
         existing_by_template = {
             a["metadata"]["templateId"]: a
@@ -205,39 +180,30 @@ def main(config_path, apply, opencode_model=None):
             existing_id = existing_agent["id"]
             if existing_agent.get("status") != "paused":
                 print("PAUSING:", agent["id"])
-                pause_agent(existing_id, headers, agent["id"])
+                try:
+                    paperclip.pause_agent(existing_id)
+                except PaperclipContractError as exc:
+                    raise RuntimeError(
+                        f"Paperclip did not confirm {agent['id']} is paused"
+                    ) from exc
                 print("PAUSED:", agent["id"])
             else:
                 print("SKIP: Agent already exists and is paused")
             created[agent["id"]] = existing_id
             continue
 
-        response = requests.post(
-            f"{BASE_URL}/api/companies/"
-            f"{COMPANY_ID}/agents",
-            headers=headers,
-            json=payload,
-            timeout=60
-        )
-
-        response.raise_for_status()
-
-        result = response.json()
-        created_agent = (
-            result.get("agent", result)
-            if isinstance(result, dict)
-            else {}
-        )
-        agent_id = created_agent.get("id")
-        if not agent_id:
-            raise RuntimeError(
-                "Paperclip created the agent but did not return its ID"
-            )
+        created_agent = paperclip.create_agent(payload)
+        agent_id = created_agent["id"]
 
         created[agent["id"]] = agent_id
 
         print("CREATED:", agent["id"])
-        pause_agent(agent_id, headers, agent["id"])
+        try:
+            paperclip.pause_agent(agent_id)
+        except PaperclipContractError as exc:
+            raise RuntimeError(
+                f"Paperclip did not confirm {agent['id']} is paused"
+            ) from exc
         print("PAUSED:", agent["id"])
 
     print("\nBootstrap completed.")

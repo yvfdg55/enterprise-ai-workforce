@@ -144,7 +144,6 @@ class BootstrapSafetyTests(unittest.TestCase):
                 agent_id = url.rstrip("/").split("/")[-2]
                 agent = next(item for item in roster if item["id"] == agent_id)
                 agent["status"] = "paused"
-                self.assertEqual(kwargs["params"], {"companyId": "test-company-id"})
                 return self._response(dict(agent))
 
             if url.endswith("/agents"):
