@@ -73,6 +73,14 @@ def execute_workflow(
         raise HTTPException(status_code=400, detail="Idempotency-Key is too long")
     company_id = authorize_company(principal, request.company_id)
     _get_rate_limiter().check(principal, company_id)
+    principal_kind = "group_office" if principal.is_group_admin else "company_agent"
+    trusted_grants = principal.claims.get("company_grants", [])
+    if not isinstance(trusted_grants, (list, tuple, set)):
+        trusted_grants = []
+    explicit_company_grants = {
+        str(grant) for grant in trusted_grants
+        if str(grant).strip()
+    }
     request_hash = hashlib.sha256(
         json.dumps(
             {"workflow": workflow_name, "company_id": company_id, "input": request.input},
@@ -103,11 +111,26 @@ def execute_workflow(
 
     result: dict[str, Any]
     if workflow_name == "financial-review":
-        result = run_financial_review(company_id, request.input)
+        result = run_financial_review(
+            company_id,
+            request.input,
+            principal_kind=principal_kind,
+            explicit_company_grants=explicit_company_grants,
+        )
     elif workflow_name == "sales-analysis":
-        result = run_sales_analysis(company_id, request.input)
+        result = run_sales_analysis(
+            company_id,
+            request.input,
+            principal_kind=principal_kind,
+            explicit_company_grants=explicit_company_grants,
+        )
     else:
-        result = run_executive_report(company_id, request.input)
+        result = run_executive_report(
+            company_id,
+            request.input,
+            principal_kind=principal_kind,
+            explicit_company_grants=explicit_company_grants,
+        )
 
     trace_id = correlation_id or str(uuid.uuid4())
     try:

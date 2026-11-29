@@ -4,12 +4,16 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
+from app.retrieval import QdrantRetriever
+from app.workflows.retrieval_context import retrieve_for_workflow
+
 
 class SalesAnalysisState(TypedDict, total=False):
     company_id: str
     input: dict[str, Any]
     analysis: dict[str, Any]
     status: str
+    retrieved_documents: list[dict[str, Any]]
 
 
 def prepare_sales_data(state: SalesAnalysisState) -> SalesAnalysisState:
@@ -42,6 +46,27 @@ def build_graph():
     return graph.compile()
 
 
-def run_sales_analysis(company_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-    result = build_graph().invoke({"company_id": company_id, "input": payload})
-    return {"status": result.get("status"), "analysis": result.get("analysis", {})}
+def run_sales_analysis(
+    company_id: str,
+    payload: dict[str, Any],
+    *,
+    principal_kind: str = "company_agent",
+    explicit_company_grants: set[str] | None = None,
+    retriever: QdrantRetriever | None = None,
+) -> dict[str, Any]:
+    retrieved = retrieve_for_workflow(
+        "sales-analysis",
+        company_id,
+        payload,
+        principal_kind=principal_kind,
+        explicit_company_grants=explicit_company_grants or set(),
+        retriever=retriever,
+    )
+    result = build_graph().invoke(
+        {"company_id": company_id, "input": payload, "retrieved_documents": retrieved}
+    )
+    return {
+        "status": result.get("status"),
+        "analysis": result.get("analysis", {}),
+        "retrieved_documents": result.get("retrieved_documents", []),
+    }
