@@ -101,3 +101,20 @@ jobs:
           sed -i 's#https://identity.example.com/realms/eaw#https://idp.internal.example/realms/eaw#' deployment/.env
           sed -i 's#https://identity.example.com/realms/eaw/protocol/openid-connect/certs#https://idp.internal.example/realms/eaw/protocol/openid-connect/certs#' deployment/.env
           docker compose --env-file deployment/.env -f deployment/docker-compose.yml config >/dev/null
+
+  kubernetes-validation:
+    name: Kubernetes manifest validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.31.4
+      - name: Render and validate base manifests
+        run: |
+          kubectl kustomize deployment/k8s/base >/tmp/eaw-k8s.yaml
+          test "$(grep -c 'kind: NetworkPolicy' /tmp/eaw-k8s.yaml)" -ge 2
+          ! grep -q '^kind: Secret$' /tmp/eaw-k8s.yaml
+          bash -n deployment/scripts/k8s-preflight.sh
+      - name: Validate Kubernetes safety contracts
+        run: python -m unittest tests.test_k8s_manifests -v

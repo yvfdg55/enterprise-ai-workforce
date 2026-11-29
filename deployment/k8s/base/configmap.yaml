@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eaw-runtime-config
+data:
+  EAW_DEMO_MODE: "false"
+  EAW_REQUIRE_AUTH: "true"
+  EAW_AUDIT_REQUIRED: "true"
+  EAW_RATE_LIMIT_REQUIRED: "true"
+  EAW_RATE_LIMIT_PER_MINUTE: "60"
+  AGENT_AUTONOMY: advisory_only
+  DEFAULT_LANGUAGE: ar
+  APP_DB: eaw
+  APP_DB_USER: eaw_user
+  EAW_OIDC_ISSUER_URL: https://REPLACE_WITH_OIDC_ISSUER
+  EAW_OIDC_AUDIENCE: eaw-api
+  EAW_OIDC_JWKS_URL: https://REPLACE_WITH_OIDC_JWKS_URL
+  EAW_OIDC_COMPANY_CLAIM: company_ids
+  EAW_OIDC_ROLES_CLAIM: roles
+  EAW_DATABASE_URL: postgresql://$(APP_DB_USER):$(APP_DB_PASSWORD)@eaw-postgres:5432/$(APP_DB)
+  EAW_REDIS_URL: redis://eaw-redis:6379/0
+  QDRANT_URL: http://eaw-qdrant:6333

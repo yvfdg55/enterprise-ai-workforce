@@ -1,0 +1,23 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: eaw-api
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app.kubernetes.io/name: eaw-api}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: eaw-langgraph
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app.kubernetes.io/name: eaw-langgraph}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: eaw-paperclip
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app.kubernetes.io/name: eaw-paperclip}}

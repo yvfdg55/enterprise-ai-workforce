@@ -1,0 +1,27 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+# Replace every digest below before deployment. The preflight script rejects
+# placeholders and will not allow a rollout with mutable or unverified images.
+images:
+  - name: eaw-api
+    newName: ghcr.io/REPLACE_WITH_ORG/enterprise-ai-workforce-api
+    digest: sha256:REPLACE_WITH_TESTED_DIGEST
+  - name: eaw-langgraph
+    newName: ghcr.io/REPLACE_WITH_ORG/enterprise-ai-workforce-langgraph
+    digest: sha256:REPLACE_WITH_TESTED_DIGEST
+  - name: paperclip
+    newName: ghcr.io/REPLACE_WITH_ORG/paperclip
+    digest: sha256:REPLACE_WITH_TESTED_DIGEST
+  - name: pgvector/pgvector
+    newName: pgvector/pgvector
+    digest: sha256:REPLACE_WITH_TESTED_DIGEST
+  - name: redis
+    newName: redis
+    digest: sha256:REPLACE_WITH_TESTED_DIGEST
+  - name: qdrant/qdrant
+    newName: qdrant/qdrant
+    digest: sha256:REPLACE_WITH_TESTED_DIGEST

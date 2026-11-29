@@ -1,0 +1,33 @@
+# Kubernetes deployment
+
+This directory contains a restricted-by-default Kustomize baseline. It is not a substitute for a tested staging rollout.
+
+## Required before deployment
+
+1. Copy `overlays/production/kustomization.yaml` to a controlled deployment workspace and replace every `REPLACE_WITH_*` value with an image digest tested in staging. The repository intentionally contains no production image digests.
+2. Create `eaw-runtime-secrets` through the cluster secret manager or an external-secrets controller. Never commit the resulting Secret:
+
+```sh
+kubectl -n eaw create secret generic eaw-runtime-secrets \
+  --from-literal=APP_DB_PASSWORD='...' \
+  --from-literal=PAPERCLIP_TOKEN='...' \
+  --from-literal=BETTER_AUTH_SECRET='...' \
+  --from-literal=PAPERCLIP_TOOL_ACTION_SIGNING_SECRET='...' \
+  --from-literal=PAPERCLIP_DATABASE_URL='postgresql://eaw_user:...@eaw-postgres:5432/eaw' \
+  --from-literal=EAW_DATABASE_URL='postgresql://eaw_user:...@eaw-postgres:5432/eaw' \
+  --from-literal=EAW_REDIS_URL='redis://eaw-redis:6379/0' \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+3. Replace the OIDC issuer and JWKS placeholders in the production ConfigMap with the approved identity provider endpoints.
+4. Run `deployment/scripts/k8s-preflight.sh overlays/production` from a workstation with cluster access. It rejects placeholders, demo mode, mutable images, missing secrets, and a failed server-side dry run.
+5. Apply only after staging integration tests and backup/restore tests pass:
+
+```sh
+kubectl apply -k overlays/production
+kubectl -n eaw rollout status deployment/eaw-api
+kubectl -n eaw rollout status deployment/eaw-langgraph
+kubectl -n eaw rollout status deployment/eaw-paperclip
+```
+
+The baseline includes default-deny ingress/egress, restricted Pod Security labels, non-root containers, read-only application filesystems where supported, probes, PVCs, and disruption budgets. Network policies assume an `ingress-nginx` namespace; adapt that selector to the approved ingress controller before rollout.

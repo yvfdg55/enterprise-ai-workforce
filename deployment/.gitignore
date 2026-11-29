@@ -7,3 +7,9 @@ data/
 *.dump
 *.sql.gz
 *.log
+
+# Local production environment and generated Kubernetes secrets
+.env.*
+!.env.example
+k8s/**/secret*.yaml
+k8s/**/secrets*.yaml
