@@ -22,6 +22,11 @@ set +a
 [[ -n "${PAPERCLIP_PUBLIC_URL:-}" && "${PAPERCLIP_PUBLIC_URL}" != "https://paperclip.example.com" ]] || fail "Set PAPERCLIP_PUBLIC_URL to the Paperclip hostname URL."
 [[ "${PAPERCLIP_PUBLIC_URL}" == https://* || "${PAPERCLIP_PUBLIC_URL}" == http://localhost* ]] || fail "Use HTTPS except for a localhost-only test."
 [[ "${PAPERCLIP_PUBLIC_URL}" == "https://${PAPERCLIP_DOMAIN}" || "${PAPERCLIP_PUBLIC_URL}" == http://localhost* ]] || fail "PAPERCLIP_PUBLIC_URL must match PAPERCLIP_DOMAIN."
+[[ "${EAW_DEMO_MODE:-false}" == "false" ]] || fail "EAW_DEMO_MODE must remain false for production deployment."
+[[ "${EAW_REQUIRE_AUTH:-false}" == "true" ]] || fail "EAW_REQUIRE_AUTH must be true for production deployment."
+[[ -n "${EAW_OIDC_ISSUER_URL:-}" && "${EAW_OIDC_ISSUER_URL}" != *example.com* ]] || fail "Set EAW_OIDC_ISSUER_URL to the real OIDC issuer."
+[[ -n "${EAW_OIDC_AUDIENCE:-}" && "${EAW_OIDC_AUDIENCE}" != "eaw-api" ]] || fail "Set EAW_OIDC_AUDIENCE to the registered API audience."
+[[ -n "${EAW_OIDC_JWKS_URL:-}" && "${EAW_OIDC_JWKS_URL}" != *example.com* ]] || fail "Set EAW_OIDC_JWKS_URL to the real OIDC JWKS endpoint."
 
 for image_var in PAPERCLIP_IMAGE PGVECTOR_IMAGE REDIS_IMAGE QDRANT_IMAGE OLLAMA_IMAGE CADDY_IMAGE BACKUP_HELPER_IMAGE PYTHON_BASE_IMAGE NODE_BASE_IMAGE NGINX_BASE_IMAGE; do
   image="${!image_var:-}"

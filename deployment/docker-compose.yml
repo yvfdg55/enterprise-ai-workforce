@@ -123,6 +123,10 @@ services:
     restart: unless-stopped
     environment:
       EAW_DEMO_MODE: ${EAW_DEMO_MODE:-false}
+      EAW_REQUIRE_AUTH: ${EAW_REQUIRE_AUTH:-true}
+      EAW_OIDC_ISSUER_URL: ${EAW_OIDC_ISSUER_URL:?Set an OIDC issuer URL}
+      EAW_OIDC_AUDIENCE: ${EAW_OIDC_AUDIENCE:?Set the OIDC audience}
+      EAW_OIDC_JWKS_URL: ${EAW_OIDC_JWKS_URL:?Set the OIDC JWKS URL}
     expose:
       - "8000"
     networks:
