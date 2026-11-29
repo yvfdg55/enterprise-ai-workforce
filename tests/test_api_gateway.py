@@ -98,7 +98,7 @@ class ApiGatewaySafetyTests(unittest.TestCase):
         self.assertTrue(dashboard["data"]["metrics"])
         self.assertEqual(dashboard["data"]["autonomy"], "advisory_only")
 
-    def test_live_business_routes_fail_closed(self) -> None:
+    def test_live_business_routes_require_authentication_before_upstream_access(self) -> None:
         with patch.dict(os.environ, {"EAW_DEMO_MODE": "false"}):
             endpoints = [
                 ("GET", "/api/v1/dashboard", None),
@@ -116,8 +116,8 @@ class ApiGatewaySafetyTests(unittest.TestCase):
             for method, path, payload in endpoints:
                 with self.subTest(endpoint=path):
                     status, response = request(method, path, payload)
-                    self.assertEqual(status, 503)
-                    self.assertIn("not configured", response["detail"])
+                    self.assertEqual(status, 401)
+                    self.assertIn("Bearer", response["detail"])
 
             status, health = request("GET", "/api/v1/health")
             self.assertEqual(status, 200)

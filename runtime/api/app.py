@@ -13,8 +13,10 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict
+
+from runtime.security import Principal, authenticate, authorize_company
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEMO_COMPANY_ID = "company-a"
@@ -50,11 +52,15 @@ def _require_demo_mode() -> None:
         )
 
 
-def _company_scope(requested_company_id: str | None = None) -> str:
-    """Resolve authorization from a fixed server-side demo principal, never a request value."""
-    if requested_company_id is not None and requested_company_id != DEMO_COMPANY_ID:
-        raise HTTPException(status_code=403, detail="Company scope is not authorized.")
-    return DEMO_COMPANY_ID
+def _principal(authorization: str | None = Header(default=None)) -> Principal:
+    """Use a fixed synthetic principal only in Demo; Live always validates OIDC."""
+    if _demo_enabled():
+        return Principal(DEMO_ACTOR, frozenset({"demo-user"}), frozenset({DEMO_COMPANY_ID}), {})
+    return authenticate(authorization)
+
+
+def _company_scope(requested_company_id: str | None, principal: Principal) -> str:
+    return authorize_company(principal, requested_company_id)
 
 
 def _load_yaml(relative_path: str) -> dict:
@@ -200,9 +206,9 @@ def health() -> dict:
 
 
 @app.get("/api/v1/dashboard")
-def dashboard(company_id: str | None = None) -> dict:
+def dashboard(company_id: str | None = None, principal: Principal = Depends(_principal)) -> dict:
     _require_demo_mode()
-    scope = _company_scope(company_id)
+    scope = _company_scope(company_id, principal)
     _company_record(scope)
     agents = [agent for agent in _DEMO_AGENTS if agent["company_id"] == scope]
     tasks = [task for task in _DEMO_TASKS if task["company_id"] == scope]
@@ -240,32 +246,32 @@ def dashboard(company_id: str | None = None) -> dict:
 
 
 @app.get("/api/v1/companies")
-def companies(company_id: str | None = None) -> dict:
+def companies(company_id: str | None = None, principal: Principal = Depends(_principal)) -> dict:
     _require_demo_mode()
-    scope = _company_scope(company_id)
+    scope = _company_scope(company_id, principal)
     # Do not expose other sample tenants merely because they are in a shared config file.
     scoped = [item for item in _DEMO_COMPANIES if item["id"] == scope]
     return _items_envelope(scoped, scope)
 
 
 @app.get("/api/v1/agents")
-def agents(company_id: str | None = None) -> dict:
+def agents(company_id: str | None = None, principal: Principal = Depends(_principal)) -> dict:
     _require_demo_mode()
-    scope = _company_scope(company_id)
+    scope = _company_scope(company_id, principal)
     return _items_envelope(_DEMO_AGENTS, scope)
 
 
 @app.get("/api/v1/tasks")
-def tasks(company_id: str | None = None) -> dict:
+def tasks(company_id: str | None = None, principal: Principal = Depends(_principal)) -> dict:
     _require_demo_mode()
-    scope = _company_scope(company_id)
+    scope = _company_scope(company_id, principal)
     return _items_envelope(_DEMO_TASKS, scope)
 
 
 @app.get("/api/v1/approvals")
-def approvals(company_id: str | None = None) -> dict:
+def approvals(company_id: str | None = None, principal: Principal = Depends(_principal)) -> dict:
     _require_demo_mode()
-    scope = _company_scope(company_id)
+    scope = _company_scope(company_id, principal)
     return _items_envelope(list(_DEMO_APPROVALS.values()), scope)
 
 
@@ -274,9 +280,10 @@ def approval_decision(
     approval_id: str,
     request: ApprovalDecisionRequest,
     company_id: str | None = None,
+    principal: Principal = Depends(_principal),
 ) -> dict:
     _require_demo_mode()
-    scope = _company_scope(company_id)
+    scope = _company_scope(company_id, principal)
     record = _DEMO_APPROVALS.get(approval_id)
     if record is None or record.get("company_id") != scope:
         raise HTTPException(status_code=404, detail="Approval not found.")
@@ -313,9 +320,9 @@ def approval_decision(
 
 
 @app.get("/api/v1/audit")
-def audit(company_id: str | None = None) -> dict:
+def audit(company_id: str | None = None, principal: Principal = Depends(_principal)) -> dict:
     _require_demo_mode()
-    scope = _company_scope(company_id)
+    scope = _company_scope(company_id, principal)
     return _items_envelope(_DEMO_AUDIT, scope)
 
 
