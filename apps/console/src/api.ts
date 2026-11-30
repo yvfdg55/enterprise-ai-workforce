@@ -149,6 +149,44 @@ export async function submitDemoApprovalDecision(
   }
 }
 
+export async function createLiveAgent(payload: { name: string; role: string; title?: string }): Promise<boolean> {
+  try {
+    const response = await fetch(endpoints.agents, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'Idempotency-Key': `console-agent-create-${crypto.randomUUID()}`,
+        'X-Correlation-ID': `console-${crypto.randomUUID()}`,
+      },
+      body: JSON.stringify({ ...payload, confirmation: true }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function pauseLiveAgent(id: string | number): Promise<boolean> {
+  try {
+    const response = await fetch(`${endpoints.agents}/${encodeURIComponent(String(id))}/pause`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'Idempotency-Key': `console-agent-pause-${String(id)}-${crypto.randomUUID()}`,
+        'X-Correlation-ID': `console-${crypto.randomUUID()}`,
+      },
+      body: JSON.stringify({ confirmation: true }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 export function collectionItems(value: EntityCollection | undefined): EntityRecord[] {
   if (Array.isArray(value)) return value;
   return value?.items ?? [];

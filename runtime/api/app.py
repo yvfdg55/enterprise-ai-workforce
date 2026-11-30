@@ -7,6 +7,8 @@ identity and an upstream Paperclip adapter have been implemented and verified.
 from __future__ import annotations
 
 import os
+import hashlib
+import json
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
@@ -172,6 +174,22 @@ class ApprovalDecisionRequest(BaseModel):
     simulation: Literal[True]
 
 
+class AgentCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    role: str
+    title: str = ""
+    adapter_type: str = "paperclip"
+    confirmation: Literal[True]
+
+
+class AgentPauseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirmation: Literal[True]
+
+
 def _envelope(data: dict | list, *, demo: bool | None = None) -> dict:
     is_demo = _demo_enabled() if demo is None else demo
     return {
@@ -238,6 +256,87 @@ def _audit_live_read(principal: Principal, company_id: str, correlation_id: str)
     except Exception as exc:
         if os.environ.get("EAW_AUDIT_REQUIRED", "true").strip().lower() in {"1", "true", "yes", "on"}:
             raise HTTPException(status_code=503, detail="Audit persistence is unavailable") from exc
+
+
+def _require_agent_operator(principal: Principal) -> None:
+    if not (principal.is_group_admin or "agent-manager" in principal.roles):
+        raise HTTPException(status_code=403, detail="Agent management permission is required")
+
+
+def _live_audit(
+    principal: Principal,
+    company_id: str,
+    correlation_id: str,
+    event_type: str,
+    operation: str,
+    decision: str,
+) -> None:
+    global _audit_store
+    try:
+        if _audit_store is None:
+            _audit_store = AuditStore.from_environment()
+        _audit_store.append(
+            AuditEvent(
+                event_type=event_type,
+                actor_subject=principal.subject,
+                company_id=company_id,
+                correlation_id=correlation_id,
+                decision=decision,
+                metadata={"source": "paperclip", "operation": operation},
+            )
+        )
+    except Exception as exc:
+        if os.environ.get("EAW_AUDIT_REQUIRED", "true").strip().lower() in {"1", "true", "yes", "on"}:
+            raise HTTPException(status_code=503, detail="Audit persistence is unavailable") from exc
+
+
+def _idempotency_key(value: str | None) -> str:
+    if not value or not value.strip() or len(value.strip()) > 200:
+        raise HTTPException(status_code=400, detail="Idempotency-Key is required and must be at most 200 characters")
+    return value.strip()
+
+
+def _request_hash(payload: dict) -> str:
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def _check_idempotency(
+    key: str,
+    principal: Principal,
+    company_id: str,
+    request_hash: str,
+) -> dict | None:
+    global _audit_store
+    try:
+        if _audit_store is None:
+            _audit_store = AuditStore.from_environment()
+        previous = _audit_store.get_idempotent(key, principal.subject, company_id)
+        if previous is None:
+            return None
+        if previous[0] != request_hash:
+            raise HTTPException(status_code=409, detail="Idempotency-Key was already used with a different request")
+        return previous[1]
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Idempotency persistence is unavailable") from exc
+
+
+def _store_idempotency(
+    key: str,
+    principal: Principal,
+    company_id: str,
+    request_hash: str,
+    response: dict,
+) -> None:
+    global _audit_store
+    try:
+        if _audit_store is None:
+            _audit_store = AuditStore.from_environment()
+        _audit_store.put_idempotent(key, principal.subject, company_id, request_hash, response)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Idempotency persistence is unavailable") from exc
 
 
 def _live_items_envelope(items: list[dict]) -> dict:
@@ -327,6 +426,68 @@ def agents(
         return _live_items_envelope(live_agents)
     scope = _company_scope(company_id, principal)
     return _items_envelope(_DEMO_AGENTS, scope)
+
+
+@app.post("/api/v1/agents")
+def create_agent(
+    request: AgentCreateRequest,
+    company_id: str | None = None,
+    principal: Principal = Depends(_principal),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    correlation_id: str | None = Header(default=None, alias="X-Correlation-ID"),
+) -> dict:
+    if _demo_enabled():
+        raise HTTPException(status_code=503, detail="Agent creation is unavailable in Demo mode")
+    _require_agent_operator(principal)
+    scope = _company_scope(company_id, principal)
+    key = _idempotency_key(idempotency_key)
+    payload = request.model_dump(exclude={"confirmation"})
+    request_hash = _request_hash({"operation": "create_agent", "company_id": scope, "payload": payload})
+    previous = _check_idempotency(key, principal, scope, request_hash)
+    if previous is not None:
+        return previous
+    correlation = correlation_id or "api-agent-create"
+    _live_audit(principal, scope, correlation, "api.agents.create.requested", "create_agent", "allowed")
+    try:
+        created = _live_paperclip(scope).create_agent(payload)
+    except PaperclipContractError as exc:
+        _live_audit(principal, scope, correlation, "api.agents.create.failed", "create_agent", "denied")
+        raise HTTPException(status_code=503, detail="Live Paperclip agent creation failed") from exc
+    response = _live_items_envelope([created])
+    _live_audit(principal, scope, correlation, "api.agents.create.completed", "create_agent", "allowed")
+    _store_idempotency(key, principal, scope, request_hash, response)
+    return response
+
+
+@app.post("/api/v1/agents/{agent_id}/pause")
+def pause_agent(
+    agent_id: str,
+    request: AgentPauseRequest,
+    company_id: str | None = None,
+    principal: Principal = Depends(_principal),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    correlation_id: str | None = Header(default=None, alias="X-Correlation-ID"),
+) -> dict:
+    if _demo_enabled():
+        raise HTTPException(status_code=503, detail="Agent pause is unavailable in Demo mode")
+    _require_agent_operator(principal)
+    scope = _company_scope(company_id, principal)
+    key = _idempotency_key(idempotency_key)
+    request_hash = _request_hash({"operation": "pause_agent", "company_id": scope, "agent_id": agent_id})
+    previous = _check_idempotency(key, principal, scope, request_hash)
+    if previous is not None:
+        return previous
+    correlation = correlation_id or "api-agent-pause"
+    _live_audit(principal, scope, correlation, "api.agents.pause.requested", "pause_agent", "allowed")
+    try:
+        paused = _live_paperclip(scope).pause_agent(agent_id)
+    except PaperclipContractError as exc:
+        _live_audit(principal, scope, correlation, "api.agents.pause.failed", "pause_agent", "denied")
+        raise HTTPException(status_code=503, detail="Live Paperclip agent pause failed") from exc
+    response = _live_items_envelope([paused])
+    _live_audit(principal, scope, correlation, "api.agents.pause.completed", "pause_agent", "allowed")
+    _store_idempotency(key, principal, scope, request_hash, response)
+    return response
 
 
 @app.get("/api/v1/tasks")

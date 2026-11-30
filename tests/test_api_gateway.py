@@ -271,6 +271,55 @@ class ApiGatewaySafetyTests(unittest.TestCase):
         paperclip.create_agent.assert_not_called()
         paperclip.pause_agent.assert_not_called()
 
+    def test_live_agent_controls_require_confirmation_and_persist_audit_and_idempotency(self) -> None:
+        principal = api.Principal("operator", frozenset({"agent-manager"}), frozenset({"company-a"}), {})
+        paperclip = Mock()
+        paperclip.create_agent.return_value = {"id": "agent-new", "status": "active", "name": "Ops"}
+        paperclip.pause_agent.return_value = {"id": "agent-new", "status": "paused", "name": "Ops"}
+        store = Mock()
+        store.get_idempotent.return_value = None
+        with patch.dict(
+            os.environ,
+            {
+                "EAW_DEMO_MODE": "false",
+                "EAW_AUDIT_REQUIRED": "true",
+                "PAPERCLIP_BASE_URL": "https://paperclip.internal",
+                "PAPERCLIP_TOKEN": "server-secret",
+            },
+        ), patch.object(api, "authenticate", return_value=principal), patch.object(
+            api, "PaperclipClient", return_value=paperclip
+        ), patch.object(api.AuditStore, "from_environment", return_value=store):
+            status, invalid = request(
+                "POST",
+                "/api/v1/agents?company_id=company-a",
+                {"name": "Ops", "role": "operator", "confirmation": False},
+                headers={"Idempotency-Key": "create-1"},
+            )
+            self.assertEqual(status, 422)
+
+            status, created = request(
+                "POST",
+                "/api/v1/agents?company_id=company-a",
+                {"name": "Ops", "role": "operator", "confirmation": True},
+                headers={"Idempotency-Key": "create-1", "X-Correlation-ID": "corr-create"},
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(created["data"]["items"][0]["id"], "agent-new")
+
+            status, paused = request(
+                "POST",
+                "/api/v1/agents/agent-new/pause?company_id=company-a",
+                {"confirmation": True},
+                headers={"Idempotency-Key": "pause-1", "X-Correlation-ID": "corr-pause"},
+            )
+
+        self.assertEqual(status, 200)
+        self.assertEqual(paused["data"]["items"][0]["status"], "paused")
+        paperclip.create_agent.assert_called_once()
+        paperclip.pause_agent.assert_called_once_with("agent-new")
+        self.assertGreaterEqual(store.append.call_count, 4)
+        self.assertEqual(store.put_idempotent.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

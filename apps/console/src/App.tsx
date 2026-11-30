@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   collectionItems,
+  createLiveAgent,
   endpointCatalog,
   loadConsoleApi,
+  pauseLiveAgent,
   submitDemoApprovalDecision,
   probeApiEndpoint,
   type ApiResult,
@@ -132,6 +134,7 @@ export function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [decisionMessage, setDecisionMessage] = useState<MessageKey | null>(null);
   const [busyApproval, setBusyApproval] = useState<string | null>(null);
+  const [controlMessage, setControlMessage] = useState<MessageKey | null>(null);
   const t = useCallback((key: MessageKey) => translate(locale, key), [locale]);
 
   const refresh = useCallback(async () => {
@@ -140,6 +143,7 @@ export function App() {
     setSnapshot(next);
     setLoading(false);
     setDecisionMessage(null);
+    setControlMessage(null);
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
@@ -178,6 +182,25 @@ export function App() {
     const success = await submitDemoApprovalDecision(id, decision);
     setDecisionMessage(success ? 'decisionSaved' : 'decisionFailed');
     setBusyApproval(null);
+    if (success) await refresh();
+  };
+
+  const createAgent = async () => {
+    const name = window.prompt(t('agentNamePrompt'))?.trim();
+    if (!name) return;
+    const role = window.prompt(t('agentRolePrompt'), 'operator')?.trim();
+    if (!role || !window.confirm(t('confirmCreateAgent'))) return;
+    setControlMessage('controlBusy');
+    const success = await createLiveAgent({ name, role });
+    setControlMessage(success ? 'controlSaved' : 'controlFailed');
+    if (success) await refresh();
+  };
+
+  const pauseAgent = async (id: string | number) => {
+    if (!window.confirm(t('confirmPauseAgent'))) return;
+    setControlMessage('controlBusy');
+    const success = await pauseLiveAgent(id);
+    setControlMessage(success ? 'controlSaved' : 'controlFailed');
     if (success) await refresh();
   };
 
@@ -262,13 +285,14 @@ export function App() {
               {demo && <div className="notice-banner demo-banner"><div className="notice-icon">i</div><span>{t('demoNotice')}</span></div>}
               {hasEndpointFailure && <div className="notice-banner warning-banner"><div className="notice-icon">!</div><div><strong>{t('partialTitle')}</strong><span>{t('partialText')}</span></div></div>}
               {decisionMessage && <div className={`notice-banner ${decisionMessage === 'decisionSaved' ? 'success-banner' : 'warning-banner'}`} role="status"><div className="notice-icon">{decisionMessage === 'decisionSaved' ? '✓' : '!'}</div><span>{t(decisionMessage)}</span></div>}
+              {controlMessage && <div className={`notice-banner ${controlMessage === 'controlSaved' ? 'success-banner' : 'warning-banner'}`} role="status"><div className="notice-icon">{controlMessage === 'controlSaved' ? '✓' : '!'}</div><span>{t(controlMessage)}</span></div>}
 
               {active === 'overview' ? (
                 <DashboardView snapshot={snapshot!} locale={locale} t={t} integrations={normalizedIntegrations} />
               ) : active === 'integrations' ? (
                 <IntegrationsView integrations={normalizedIntegrations} demo={demo} locale={locale} t={t} />
               ) : moduleEndpoint[active] && active !== 'approvals' ? (
-                <RecordsView id={active} items={getCollection(snapshot!, moduleEndpoint[active]!)} result={apiResult} t={t} />
+                <RecordsView id={active} items={getCollection(snapshot!, moduleEndpoint[active]!)} result={apiResult} demo={demo} onCreateAgent={createAgent} onPauseAgent={pauseAgent} t={t} />
               ) : active === 'approvals' ? (
                 <ApprovalsView
                   items={getCollection(snapshot!, 'approvals')}
@@ -336,25 +360,25 @@ function IntegrationsView({ integrations, demo, locale, t }: { integrations: Arr
   </div>;
 }
 
-function RecordsView({ id, items, result, t }: { id: ModuleId; items: EntityRecord[]; result: ApiResult<unknown> | undefined; t: (key: MessageKey) => string }) {
+function RecordsView({ id, items, result, demo, onCreateAgent, onPauseAgent, t }: { id: ModuleId; items: EntityRecord[]; result: ApiResult<unknown> | undefined; demo: boolean; onCreateAgent: () => void; onPauseAgent: (id: string | number) => void; t: (key: MessageKey) => string }) {
   const actionKey: Partial<Record<ModuleId, MessageKey>> = { companies: 'createCompany', agents: 'createAgent', tasks: 'createTask' };
   const titleKey: Partial<Record<ModuleId, MessageKey>> = { companies: 'companiesTitle', agents: 'agentsTitle', tasks: 'tasksTitle', audit: 'auditTitle' };
   const available = !!result?.value;
   return <div className="module-content">
     <div className="module-toolbar"><div><span className="read-only-label">{available ? t('available') : t('endpointUnavailable')}</span><p>{available ? t('readonly') : result?.error === 'offline' ? t('unavailable') : t('notConfigured')}</p></div>
-      {actionKey[id] && <div className="toolbar-action-wrap"><button className="secondary-button" disabled title={t('disabledExplanation')}><PlusIcon />{t(actionKey[id]!)}</button><span className="button-hint">{t('disabledExplanation')}</span></div>}
+      {actionKey[id] && (id === 'agents' && !demo ? <div className="toolbar-action-wrap"><button className="secondary-button" onClick={onCreateAgent}><PlusIcon />{t(actionKey[id]!)}</button><span className="button-hint">{t('liveControlGuardrail')}</span></div> : <div className="toolbar-action-wrap"><button className="secondary-button" disabled title={t('disabledExplanation')}><PlusIcon />{t(actionKey[id]!)}</button><span className="button-hint">{t('disabledExplanation')}</span></div>)}
     </div>
     <Card className="records-card"><div className="card-heading"><div><span className="card-kicker">{t('dataSummary')}</span><h2>{t(titleKey[id] ?? (modules.find((item) => item.id === id)?.key ?? 'overview'))}</h2></div><span className="count-badge">{available ? items.length.toString().padStart(2, '0') : '—'}</span></div>
-      {!available ? <EmptyPanel text={t('endpointUnavailable')} /> : items.length ? <div className="records-list">{items.map((record, index) => <RecordRow key={safeId(record, index)} record={record} index={index} t={t} />)}</div> : <div className="empty-state"><div className="empty-icon"><ListIcon /></div><p>{t('noRecords')}</p></div>}
+      {!available ? <EmptyPanel text={t('endpointUnavailable')} /> : items.length ? <div className="records-list">{items.map((record, index) => <RecordRow key={safeId(record, index)} record={record} index={index} t={t} canPause={id === 'agents' && !demo} onPause={onPauseAgent} />)}</div> : <div className="empty-state"><div className="empty-icon"><ListIcon /></div><p>{t('noRecords')}</p></div>}
     </Card>
   </div>;
 }
 
-function RecordRow({ record, index, t }: { record: EntityRecord; index: number; t: (key: MessageKey) => string }) {
+function RecordRow({ record, index, t, canPause = false, onPause }: { record: EntityRecord; index: number; t: (key: MessageKey) => string; canPause?: boolean; onPause?: (id: string | number) => void }) {
   const id = record.id;
   const status = valueText(record.status);
   const safeTimestamp = valueText(record.updated_at) ?? valueText(record.created_at) ?? valueText(record.timestamp);
-  return <article className="record-row"><div className={`record-index index-${index % 4}`}>{String(index + 1).padStart(2, '0')}</div><div className="record-primary"><strong>{recordTitle(record, `${t('request')} ${index + 1}`)}</strong><span>{typeof id === 'string' || typeof id === 'number' ? `${t('key')}: ${id}` : t('readonly')}</span></div><div className="record-meta">{status && <span className="record-status"><StatusDot state={status.toLowerCase().includes('error') || status.toLowerCase().includes('failed') ? 'bad' : 'ok'} />{status}</span>}{safeTimestamp && <span>{safeTimestamp}</span>}</div></article>;
+  return <article className="record-row"><div className={`record-index index-${index % 4}`}>{String(index + 1).padStart(2, '0')}</div><div className="record-primary"><strong>{recordTitle(record, `${t('request')} ${index + 1}`)}</strong><span>{typeof id === 'string' || typeof id === 'number' ? `${t('key')}: ${id}` : t('readonly')}</span></div><div className="record-meta">{status && <span className="record-status"><StatusDot state={status.toLowerCase().includes('error') || status.toLowerCase().includes('failed') ? 'bad' : 'ok'} />{status}</span>}{safeTimestamp && <span>{safeTimestamp}</span>}{canPause && (typeof id === 'string' || typeof id === 'number') && status?.toLowerCase() !== 'paused' && <button className="secondary-button" onClick={() => onPause?.(id)}>{t('pauseAgent')}</button>}</div></article>;
 }
 
 function ApprovalsView({ items, result, demo, decision, busyId, t }: { items: EntityRecord[]; result: ApiResult<EntityCollection>; demo: boolean; decision: (id: string | number, choice: 'approve' | 'reject') => void; busyId: string | null; t: (key: MessageKey) => string }) {
