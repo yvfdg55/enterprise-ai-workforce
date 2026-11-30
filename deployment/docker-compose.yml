@@ -110,6 +110,13 @@ services:
       EAW_REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       EAW_RATE_LIMIT_PER_MINUTE: ${EAW_RATE_LIMIT_PER_MINUTE:-60}
       EAW_RATE_LIMIT_REQUIRED: ${EAW_RATE_LIMIT_REQUIRED:-true}
+      EAW_REQUIRE_AUTH: ${EAW_REQUIRE_AUTH:-true}
+      EAW_OIDC_ISSUER_URL: ${EAW_OIDC_ISSUER_URL:?Set an OIDC issuer URL}
+      EAW_OIDC_AUDIENCE: ${EAW_OIDC_AUDIENCE:?Set the OIDC audience}
+      EAW_OIDC_JWKS_URL: ${EAW_OIDC_JWKS_URL:?Set the OIDC JWKS URL}
+      EAW_OIDC_COMPANY_CLAIM: ${EAW_OIDC_COMPANY_CLAIM:-company_ids}
+      EAW_OIDC_ROLES_CLAIM: ${EAW_OIDC_ROLES_CLAIM:-roles}
+      QDRANT_URL: ${QDRANT_URL:?Set the Qdrant URL}
     depends_on:
       - app-db
       - redis
