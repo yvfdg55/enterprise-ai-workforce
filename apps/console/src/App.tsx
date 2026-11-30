@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   collectionItems,
+  endpointCatalog,
   loadConsoleApi,
   submitDemoApprovalDecision,
+  probeApiEndpoint,
   type ApiResult,
   type DataMode,
   type EntityCollection,
@@ -15,7 +17,7 @@ type ApiSnapshot = Awaited<ReturnType<typeof loadConsoleApi>>;
 type ModuleId =
   | 'overview' | 'companies' | 'departments' | 'agents' | 'tasks' | 'workflows' | 'approvals'
   | 'policies' | 'integrations' | 'knowledge' | 'models' | 'evaluations' | 'analytics' | 'budgets'
-  | 'audit' | 'security' | 'platform' | 'runtime' | 'settings';
+  | 'audit' | 'security' | 'platform' | 'runtime' | 'api' | 'settings';
 
 const modules: Array<{ id: ModuleId; key: MessageKey; group: 'workspace' | 'governance' | 'system' }> = [
   { id: 'overview', key: 'overview', group: 'workspace' },
@@ -36,6 +38,7 @@ const modules: Array<{ id: ModuleId; key: MessageKey; group: 'workspace' | 'gove
   { id: 'security', key: 'security', group: 'system' },
   { id: 'platform', key: 'platform', group: 'system' },
   { id: 'runtime', key: 'runtime', group: 'system' },
+  { id: 'api', key: 'apiHub', group: 'system' },
   { id: 'settings', key: 'settings', group: 'system' },
 ];
 
@@ -50,7 +53,7 @@ const descriptions: Partial<Record<ModuleId, MessageKey>> = {
   departments: 'departmentsDesc', workflows: 'workflowsDesc', policies: 'policiesDesc',
   knowledge: 'knowledgeDesc', models: 'modelsDesc', evaluations: 'evaluationsDesc',
   analytics: 'analyticsDesc', budgets: 'budgetsDesc', security: 'securityDesc', platform: 'platformDesc',
-  runtime: 'runtimeDesc', settings: 'settingsDesc',
+  runtime: 'runtimeDesc', api: 'apiHubDesc', settings: 'settingsDesc',
 };
 
 const iconPaths: Record<ModuleId, string> = {
@@ -72,6 +75,7 @@ const iconPaths: Record<ModuleId, string> = {
   security: 'M12 3 20 6v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z M9 12h6 M12 9v6',
   platform: 'M3 21h18 M5 18V7l7-4 7 4v11 M9 18v-5h6v5',
   runtime: 'M8 4 3 12l5 8 M16 4l5 8-5 8 M14 3l-4 18',
+  api: 'M4 5h16v14H4z M8 9h8 M8 13h5 M8 17h3',
   settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.8.2l-.2.1h-3.6l-.1-.2a1.7 1.7 0 0 0-1.6-1.1h-.2l-3.1-1.8.1-.2a1.7 1.7 0 0 0-.2-1.8L7 15V9l.2-.1a1.7 1.7 0 0 0 .2-1.8l-.1-.2 3.1-1.8.2.1a1.7 1.7 0 0 0 1.8-.2l.2-.1h3.6l.1.2a1.7 1.7 0 0 0 1.6 1.1h.2l3.1 1.8-.1.2a1.7 1.7 0 0 0 .2 1.8l.1.2v3z',
 };
 
@@ -274,6 +278,8 @@ export function App() {
                   busyId={busyApproval}
                   t={t}
                 />
+              ) : active === 'api' ? (
+                <ApiHubView locale={locale} t={t} />
               ) : active === 'policies' ? (
                 <IntegrationsView integrations={normalizedIntegrations.filter((item) => item.name.toLowerCase().includes('polic'))} demo={demo} locale={locale} t={t} />
               ) : (
@@ -338,7 +344,7 @@ function RecordsView({ id, items, result, t }: { id: ModuleId; items: EntityReco
     <div className="module-toolbar"><div><span className="read-only-label">{available ? t('available') : t('endpointUnavailable')}</span><p>{available ? t('readonly') : result?.error === 'offline' ? t('unavailable') : t('notConfigured')}</p></div>
       {actionKey[id] && <div className="toolbar-action-wrap"><button className="secondary-button" disabled title={t('disabledExplanation')}><PlusIcon />{t(actionKey[id]!)}</button><span className="button-hint">{t('disabledExplanation')}</span></div>}
     </div>
-    <Card className="records-card"><div className="card-heading"><div><span className="card-kicker">{t('dataSummary')}</span><h2>{t(titleKey[id] ?? id)}</h2></div><span className="count-badge">{available ? items.length.toString().padStart(2, '0') : '—'}</span></div>
+    <Card className="records-card"><div className="card-heading"><div><span className="card-kicker">{t('dataSummary')}</span><h2>{t(titleKey[id] ?? (modules.find((item) => item.id === id)?.key ?? 'overview'))}</h2></div><span className="count-badge">{available ? items.length.toString().padStart(2, '0') : '—'}</span></div>
       {!available ? <EmptyPanel text={t('endpointUnavailable')} /> : items.length ? <div className="records-list">{items.map((record, index) => <RecordRow key={safeId(record, index)} record={record} index={index} t={t} />)}</div> : <div className="empty-state"><div className="empty-icon"><ListIcon /></div><p>{t('noRecords')}</p></div>}
     </Card>
   </div>;
@@ -375,6 +381,33 @@ function PlaceholderView({ id, integrations, demo, t }: { id: ModuleId; integrat
     <Card className="placeholder-card"><div className="placeholder-art"><Icon id={id} size={26} /></div><div className="placeholder-copy"><span className="read-only-label">{demo ? t('simulated') : t('unavailableFeature')}</span><h2>{t(modules.find((item) => item.id === id)?.key ?? 'overview')}</h2><p>{description ? t(description) : t('noModuleApi')}</p><div className="placeholder-note"><StatusDot state={demo ? 'warn' : 'bad'} /><span>{demo ? t('modulePlaceholder') : t('liveNotReady')}</span></div></div></Card>
     {related.length > 0 && <div className="integration-grid">{related.map((item) => <Card className="integration-tile" key={item.name}><div className="integration-tile-top"><div className="service-monogram large">{item.name.slice(0, 1).toUpperCase()}</div><span className={`status-label ${item.status}`}>{item.status}</span></div><h2>{item.name}</h2><p>{item.reason ?? t('source')}</p></Card>)}</div>}
     <div className="toolbar-action-wrap placeholder-action"><button className="secondary-button" disabled title={t('disabledExplanation')}><LockIcon />{t('executeAction')}</button><span className="button-hint">{t('disabledExplanation')}</span></div>
+  </div>;
+}
+
+function ApiHubView({ locale, t }: { locale: Locale; t: (key: MessageKey) => string }) {
+  const [selected, setSelected] = useState(endpointCatalog[0]?.path ?? '/api/v1/health');
+  const [result, setResult] = useState<{ status: number; body: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const endpoint = endpointCatalog.find((item) => item.path === selected) ?? endpointCatalog[0];
+  const curl = `curl -i -H 'Accept: application/json' '${window.location.origin}${selected}'`;
+  const runProbe = async () => {
+    setBusy(true);
+    setResult(await probeApiEndpoint(selected));
+    setBusy(false);
+  };
+  const copy = async () => {
+    if (navigator.clipboard) await navigator.clipboard.writeText(curl);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1400);
+  };
+  return <div className="module-content api-hub-layout">
+    <div className="api-hero card"><div><span className="eyebrow"><span className="eyebrow-mark" />{t('apiHub')}</span><h2>{t('endpointCatalog')}</h2><p>{t('apiHubDesc')}</p></div><span className="read-only-label">{t('safeRead')}</span></div>
+    <div className="notice-banner warning-banner"><div className="notice-icon">!</div><span>{t('apiGuardrail')}</span></div>
+    <div className="api-grid">
+      <Card className="api-list-card"><div className="card-heading"><h2>{t('endpointCatalog')}</h2><span className="count-badge">{endpointCatalog.length.toString().padStart(2, '0')}</span></div><div className="api-endpoint-list">{endpointCatalog.map((item) => <button key={item.path} className={`api-endpoint ${selected === item.path ? 'active' : ''}`} onClick={() => { setSelected(item.path); setResult(null); }}><span className="method-badge">{item.method}</span><span><strong>{item.key}</strong><small>{item.path}</small></span><span className="scope-badge">{item.scope === 'public' ? t('publicScope') : t('tenantScope')}</span></button>)}</div></Card>
+      <Card className="api-inspector-card"><div className="card-heading"><div><span className="card-kicker">{endpoint?.method}</span><h2>{endpoint?.path}</h2></div><button className="secondary-button" onClick={() => void copy()}>{copied ? t('copied') : t('copyCurl')}</button></div><div className="api-inspector-meta"><span className="status-label ready">{t('safeRead')}</span><span className="status-label">{endpoint?.scope === 'public' ? t('publicScope') : t('tenantScope')}</span></div><button className="primary-button api-probe-button" onClick={() => void runProbe()} disabled={busy}>{busy ? t('loading') : t('probeEndpoint')}</button><div className="response-label">{t('responsePreview')}</div><pre className="api-response">{result ? `HTTP ${result.status}\n\n${result.body || '(empty response)'}` : `${locale === 'ar' ? 'اختر فحصًا لعرض الاستجابة.' : 'Run a probe to inspect the response.'}\n\n${curl}`}</pre></Card>
+    </div>
   </div>;
 }
 

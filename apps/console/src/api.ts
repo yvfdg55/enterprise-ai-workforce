@@ -64,6 +64,28 @@ const endpoints = {
   audit: '/api/v1/audit',
 } as const;
 
+export const endpointCatalog = Object.entries(endpoints).map(([key, path]) => ({
+  key,
+  path,
+  method: 'GET' as const,
+  scope: key === 'health' ? 'public' : 'tenant-scoped',
+  destructive: false,
+}));
+
+export async function probeApiEndpoint(path: string): Promise<{ status: number; body: string }> {
+  try {
+    const response = await fetch(path, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    return { status: response.status, body: await response.text() };
+  } catch (error) {
+    return { status: 0, body: error instanceof Error ? error.message : 'Network request failed' };
+  }
+}
+
 async function get<T>(url: string): Promise<ApiResult<T>> {
   try {
     const response = await fetch(url, {
