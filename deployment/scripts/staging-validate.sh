@@ -39,15 +39,39 @@ set -a
 source "${ENV_FILE}"
 set +a
 
-required_vars=(APP_DB APP_DB_USER APP_DB_PASSWORD EAW_OIDC_ISSUER_URL EAW_OIDC_AUDIENCE EAW_OIDC_JWKS_URL)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEPLOYMENT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+required_vars=(APP_DB APP_DB_USER APP_DB_PASSWORD KEYCLOAK_DB KEYCLOAK_DB_USER KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_USER KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_ADMIN_ALLOWED_CIDR KEYCLOAK_DOMAIN DOMAIN EAW_CONSOLE_ORIGIN EAW_OIDC_ISSUER_URL EAW_OIDC_AUDIENCE EAW_OIDC_JWKS_URL VITE_OIDC_AUTHORITY VITE_OIDC_CLIENT_ID VITE_OIDC_REDIRECT_URI VITE_OIDC_POST_LOGOUT_REDIRECT_URI)
 for name in "${required_vars[@]}"; do
   [[ -n "${!name:-}" ]] || { echo "Missing required staging variable: ${name}" >&2; exit 1; }
 done
 [[ "${EAW_DEMO_MODE:-false}" != "true" ]] || { echo "Refusing Demo mode." >&2; exit 1; }
 [[ "${EAW_REQUIRE_AUTH:-true}" == "true" ]] || { echo "EAW_REQUIRE_AUTH must be true in Staging." >&2; exit 1; }
+[[ "${EAW_CONSOLE_ORIGIN}" == "https://${DOMAIN}" ]] || { echo "EAW_CONSOLE_ORIGIN must exactly match https://${DOMAIN}." >&2; exit 1; }
+[[ "${EAW_OIDC_ISSUER_URL}" == "https://${KEYCLOAK_DOMAIN}/realms/eaw" ]] || { echo "EAW_OIDC_ISSUER_URL does not match the configured Keycloak hostname." >&2; exit 1; }
+[[ "${EAW_OIDC_JWKS_URL}" == "http://keycloak:8080/realms/eaw/protocol/openid-connect/certs" ]] || { echo "EAW_OIDC_JWKS_URL must use the private Compose Keycloak endpoint." >&2; exit 1; }
+[[ "${EAW_OIDC_AUDIENCE}" == "eaw-api" ]] || { echo "EAW_OIDC_AUDIENCE must match the Keycloak eaw-api audience mapper." >&2; exit 1; }
+[[ "${VITE_EAW_MODE:-live}" == "live" ]] || { echo "VITE_EAW_MODE must be live in Staging." >&2; exit 1; }
+[[ "${KEYCLOAK_ADMIN_ALLOWED_CIDR}" != *REPLACE_WITH* ]] || { echo "Set KEYCLOAK_ADMIN_ALLOWED_CIDR to a trusted VPN or administrator CIDR." >&2; exit 1; }
+python3 - "${KEYCLOAK_ADMIN_ALLOWED_CIDR}" <<'PY'
+import ipaddress, sys
+try:
+    network = ipaddress.ip_network(sys.argv[1], strict=False)
+except ValueError:
+    raise SystemExit("KEYCLOAK_ADMIN_ALLOWED_CIDR must be a valid IP address or CIDR.")
+if network.prefixlen == 0:
+    raise SystemExit("KEYCLOAK_ADMIN_ALLOWED_CIDR cannot allow the entire Internet.")
+PY
+[[ "${VITE_OIDC_AUTHORITY}" == "${EAW_OIDC_ISSUER_URL}" ]] || { echo "VITE_OIDC_AUTHORITY must match EAW_OIDC_ISSUER_URL." >&2; exit 1; }
+[[ "${VITE_OIDC_REDIRECT_URI}" == "${EAW_CONSOLE_ORIGIN}/auth/callback" ]] || { echo "VITE_OIDC_REDIRECT_URI is inconsistent with the Console origin." >&2; exit 1; }
+[[ "${VITE_OIDC_POST_LOGOUT_REDIRECT_URI}" == "${EAW_CONSOLE_ORIGIN}/auth/logout-callback" ]] || { echo "VITE_OIDC_POST_LOGOUT_REDIRECT_URI is inconsistent with the Console origin." >&2; exit 1; }
+python3 "${DEPLOYMENT_DIR}/keycloak/render_realm.py" \
+  --console-origin "${EAW_CONSOLE_ORIGIN}" \
+  --output "${DEPLOYMENT_DIR}/keycloak/eaw-realm.staging.json"
+export KEYCLOAK_REALM_IMPORT_FILE="./keycloak/eaw-realm.staging.json"
 
 if [[ "${COMPOSE_FILE}" == *deployment/docker-compose.yml ]]; then
-  image_vars=(PAPERCLIP_IMAGE PGVECTOR_IMAGE REDIS_IMAGE QDRANT_IMAGE CADDY_IMAGE PYTHON_BASE_IMAGE NODE_BASE_IMAGE NGINX_BASE_IMAGE)
+  image_vars=(PAPERCLIP_IMAGE PGVECTOR_IMAGE REDIS_IMAGE QDRANT_IMAGE CADDY_IMAGE PYTHON_BASE_IMAGE NODE_BASE_IMAGE NGINX_BASE_IMAGE KEYCLOAK_IMAGE)
   for name in "${image_vars[@]}"; do
     value="${!name:-}"
     [[ "${value}" == *@sha256:* ]] || { echo "${name} must use an immutable sha256 image digest." >&2; exit 1; }
@@ -68,7 +92,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KEEP_STAGING=true ENV_FILE="${ENV_FILE}" COMPOSE_FILE="${COMPOSE_FILE}" \
   "${SCRIPT_DIR}/staging-smoke.sh"
 

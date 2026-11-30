@@ -29,3 +29,23 @@
     }
     reverse_proxy paperclip:3100
 }
+
+{$KEYCLOAK_DOMAIN} {
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+    @keycloak_admin path /admin /admin/*
+    @blocked_admin not remote_ip {$KEYCLOAK_ADMIN_ALLOWED_CIDR}
+    handle @keycloak_admin {
+        respond @blocked_admin "Forbidden" 403
+        reverse_proxy keycloak:8080
+    }
+    handle {
+        reverse_proxy keycloak:8080
+    }
+}

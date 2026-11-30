@@ -8,6 +8,7 @@ secrets/
 credentials/
 backups/
 data/
+deployment/keycloak/eaw-realm.staging.json
 *.dump
 *.sql.gz
 .DS_Store

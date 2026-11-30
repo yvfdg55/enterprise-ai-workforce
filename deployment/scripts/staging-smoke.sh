@@ -16,6 +16,10 @@ set -a
 source "${ENV_FILE}"
 set +a
 [[ "${EAW_DEMO_MODE:-false}" != "true" ]] || { echo "Staging smoke test refuses EAW_DEMO_MODE=true." >&2; exit 1; }
+python3 "${DEPLOYMENT_DIR}/keycloak/render_realm.py" \
+  --console-origin "${EAW_CONSOLE_ORIGIN:?Set EAW_CONSOLE_ORIGIN in the staging env file}" \
+  --output "${DEPLOYMENT_DIR}/keycloak/eaw-realm.staging.json"
+export KEYCLOAK_REALM_IMPORT_FILE="./keycloak/eaw-realm.staging.json"
 
 cleanup() {
   if [[ "${KEEP_STAGING}" != "true" ]]; then
@@ -25,7 +29,7 @@ cleanup() {
 trap cleanup EXIT
 
 "${COMPOSE[@]}" config >/dev/null
-"${COMPOSE[@]}" up -d app-db redis qdrant
+"${COMPOSE[@]}" up -d app-db keycloak-db redis qdrant
 
 wait_for() {
   local name="$1" command="$2" attempts="${3:-30}"
@@ -60,11 +64,16 @@ wait_for_http() {
 }
 
 wait_for app-db 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+wait_for keycloak-db 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 wait_for redis 'redis-cli ping | grep -qx PONG'
 wait_for_http qdrant 'http://qdrant:6333/readyz'
+
+"${COMPOSE[@]}" up -d keycloak
+wait_for_http keycloak 'http://keycloak:9000/health/ready' 60
+wait_for_http keycloak 'http://keycloak:8080/realms/eaw/.well-known/openid-configuration' 60
 
 "${COMPOSE[@]}" up -d --build langgraph api-gateway
 wait_for langgraph 'python -c "import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/health\", timeout=3)"'
 wait_for api-gateway 'python -c "import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/api/v1/health\", timeout=3)"'
 
-printf 'Staging smoke test passed. PostgreSQL, Redis, Qdrant, LangGraph, and API are healthy.\n'
+printf 'Staging smoke test passed. PostgreSQL, Keycloak, Redis, Qdrant, LangGraph, and API are healthy.\n'

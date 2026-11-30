@@ -125,7 +125,7 @@ function Card({ children, className = '' }: { children: ReactNode; className?: s
   return <section className={`card ${className}`}>{children}</section>;
 }
 
-export function App() {
+export function App({ onSignOut, signedInAs }: { onSignOut?: () => void; signedInAs?: string } = {}) {
   const [locale, setLocale] = useState<Locale>(() => localStorage.getItem('eaw-locale') === 'en' ? 'en' : 'ar');
   const [theme, setTheme] = useState<'dark' | 'light'>(() => localStorage.getItem('eaw-theme') === 'light' ? 'light' : 'dark');
   const [active, setActive] = useState<ModuleId>('overview');
@@ -251,6 +251,7 @@ export function App() {
             </div>
             {online && <span className={`mode-pill ${demo ? 'demo' : 'live'}`}>{demo ? t('demoMode') : t('liveMode')}</span>}
             <button className="icon-button refresh-button" onClick={() => void refresh()} aria-label={t('refresh')} title={t('refresh')} disabled={loading}><RefreshIcon /></button>
+            {onSignOut && <button className="session-button" onClick={onSignOut} title={signedInAs}>{locale === 'ar' ? 'تسجيل الخروج' : 'Sign out'}</button>}
             <button className="utility-button" onClick={toggleTheme} aria-label={`${t('theme')}: ${theme === 'dark' ? t('themeDark') : t('themeLight')}`} title={theme === 'dark' ? t('themeLight') : t('themeDark')}><ThemeIcon light={theme === 'dark'} /><span className="utility-label">{theme === 'dark' ? t('themeLight') : t('themeDark')}</span></button>
             <button className="language-button" onClick={toggleLocale} aria-label={`${t('language')}: ${locale === 'ar' ? t('switchToEnglish') : t('switchToArabic')}`}>{locale === 'ar' ? 'EN' : 'عربي'}</button>
           </div>

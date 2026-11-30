@@ -87,6 +87,13 @@ services:
     restart: unless-stopped
     environment:
       EAW_DEMO_MODE: ${EAW_DEMO_MODE:-false}
+      EAW_REQUIRE_AUTH: ${EAW_REQUIRE_AUTH:-true}
+      EAW_OIDC_ISSUER_URL: ${EAW_OIDC_ISSUER_URL:-}
+      EAW_OIDC_AUDIENCE: ${EAW_OIDC_AUDIENCE:-eaw-api}
+      EAW_OIDC_JWKS_URL: ${EAW_OIDC_JWKS_URL:-}
+      EAW_OIDC_ALLOWED_ALGORITHMS: ${EAW_OIDC_ALLOWED_ALGORITHMS:-RS256}
+      EAW_OIDC_COMPANY_CLAIM: ${EAW_OIDC_COMPANY_CLAIM:-company_ids}
+      EAW_OIDC_ROLES_CLAIM: ${EAW_OIDC_ROLES_CLAIM:-roles}
     expose:
       - "8000"
     networks:
@@ -99,6 +106,11 @@ services:
       args:
         NODE_BASE_IMAGE: ${NODE_BASE_IMAGE:-node:22-alpine}
         NGINX_BASE_IMAGE: ${NGINX_BASE_IMAGE:-nginxinc/nginx-unprivileged:stable-alpine}
+        VITE_EAW_MODE: ${VITE_EAW_MODE:-demo}
+        VITE_OIDC_AUTHORITY: ${VITE_OIDC_AUTHORITY:-}
+        VITE_OIDC_CLIENT_ID: ${VITE_OIDC_CLIENT_ID:-}
+        VITE_OIDC_REDIRECT_URI: ${VITE_OIDC_REDIRECT_URI:-}
+        VITE_OIDC_POST_LOGOUT_REDIRECT_URI: ${VITE_OIDC_POST_LOGOUT_REDIRECT_URI:-}
     container_name: eaw-console
     restart: unless-stopped
     depends_on:
