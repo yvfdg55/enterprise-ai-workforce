@@ -99,6 +99,8 @@ services:
     build:
       context: ..
       dockerfile: runtime/langgraph/Dockerfile
+      args:
+        PYTHON_BASE_IMAGE: ${PYTHON_BASE_IMAGE:?Set a pinned Python base image digest}
     container_name: eaw-langgraph
     restart: unless-stopped
     environment:
