@@ -2,6 +2,55 @@ name: enterprise-ai-workforce
 
 services:
 
+  keycloak-db:
+    image: ${PGVECTOR_IMAGE:?Set a pinned pgvector image digest}
+    container_name: eaw-keycloak-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${KEYCLOAK_DB:?Set Keycloak database name}
+      POSTGRES_USER: ${KEYCLOAK_DB_USER:?Set Keycloak database user}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set Keycloak database password}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:?Set a pinned Keycloak image digest}
+    container_name: eaw-keycloak
+    restart: unless-stopped
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: keycloak-db
+      KC_DB_URL_DATABASE: ${KEYCLOAK_DB}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: https://${KEYCLOAK_DOMAIN}
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    volumes:
+      - ${KEYCLOAK_REALM_IMPORT_FILE:?Render the EAW realm file before starting Keycloak}:/opt/keycloak/data/import/eaw-realm.json:ro
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    expose:
+      - "8080"
+      - "9000"
+    networks:
+      - proxy
+      - backend
+    stop_grace_period: 60s
+
   paperclip:
     image: ${PAPERCLIP_IMAGE:?Set a pinned Paperclip image}
     container_name: eaw-paperclip
@@ -123,6 +172,7 @@ services:
       - app-db
       - redis
       - qdrant
+      - keycloak
     expose:
       - "8000"
     networks:
@@ -145,6 +195,8 @@ services:
       EAW_OIDC_ALLOWED_ALGORITHMS: ${EAW_OIDC_ALLOWED_ALGORITHMS:-RS256}
       EAW_OIDC_COMPANY_CLAIM: ${EAW_OIDC_COMPANY_CLAIM:-company_ids}
       EAW_OIDC_ROLES_CLAIM: ${EAW_OIDC_ROLES_CLAIM:-roles}
+    depends_on:
+      - keycloak
     expose:
       - "8000"
     networks:
@@ -157,6 +209,11 @@ services:
       args:
         NODE_BASE_IMAGE: ${NODE_BASE_IMAGE:?Set a pinned Node base image digest}
         NGINX_BASE_IMAGE: ${NGINX_BASE_IMAGE:?Set a pinned Nginx base image digest}
+        VITE_EAW_MODE: ${VITE_EAW_MODE:-live}
+        VITE_OIDC_AUTHORITY: ${VITE_OIDC_AUTHORITY:?Set the public Keycloak realm URL}
+        VITE_OIDC_CLIENT_ID: ${VITE_OIDC_CLIENT_ID:-eaw-console}
+        VITE_OIDC_REDIRECT_URI: ${VITE_OIDC_REDIRECT_URI:?Set the Console OIDC redirect URI}
+        VITE_OIDC_POST_LOGOUT_REDIRECT_URI: ${VITE_OIDC_POST_LOGOUT_REDIRECT_URI:?Set the Console logout redirect URI}
     container_name: eaw-console
     restart: unless-stopped
     expose:
@@ -171,6 +228,8 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
       PAPERCLIP_DOMAIN: ${PAPERCLIP_DOMAIN}
+      KEYCLOAK_DOMAIN: ${KEYCLOAK_DOMAIN}
+      KEYCLOAK_ADMIN_ALLOWED_CIDR: ${KEYCLOAK_ADMIN_ALLOWED_CIDR:?Set the trusted Keycloak admin CIDR}
     ports:
       - "80:80"
       - "443:443"
@@ -186,6 +245,7 @@ services:
       - langgraph
       - api-gateway
       - console
+      - keycloak
 
 volumes:
   paperclip-data:
@@ -199,6 +259,8 @@ volumes:
   ollama-data:
   caddy-data:
   caddy-config:
+  keycloak-db-data:
+    name: eaw-keycloak-db-data
 
 networks:
   proxy:

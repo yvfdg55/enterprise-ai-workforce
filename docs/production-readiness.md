@@ -4,7 +4,7 @@
 
 ## المرجع المعتمد
 
-- **Identity:** مزود OIDC مُدار أو Keycloak خلف TLS؛ يجب أن تصدر الهوية claims موثوقة لـ `sub` و`roles` و`company_ids`.
+- **Identity:** مُعدّ Keycloak لبيئة Compose Staging عبر [`deployment/keycloak/README.md`](../deployment/keycloak/README.md)، مع Console Authorization Code + PKCE ومطالبات `sub` و`roles` و`company_ids`. لم يُشغّل إعداد Staging على مضيف حقيقي ولم تُختبر جلسة دخول فعلية بعد؛ لا تعتبر إعداد المستودع تفعيلًا للهوية.
 - **Runtime:** Kubernetes مُدار في الإنتاج، مع Docker Compose للاستضافة المحلية وStaging الصغيرة.
 - **Data:** PostgreSQL مُدار مع TLS ونسخ PITR، Redis مُدار، وQdrant مُدار أو عنقود خاص.
 - **Secrets:** مدير أسرار/KMS؛ لا تُمرر أسرار الإنتاج من ملفات `.env`.
@@ -35,11 +35,11 @@ EAW_OIDC_ROLES_CLAIM=roles
 EAW_REQUIRE_AUTH=true
 ```
 
-لا تكفي هذه المتغيرات وحدها؛ يجب ربطها بمكتبة تحقق JWT وبمصدر claims موثوق واختبارها في Staging.
+لا تكفي هذه المتغيرات وحدها؛ يجب ربطها بمكتبة تحقق JWT وبمصدر claims موثوق واختبارها في Staging. إعداد Keycloak في Compose يحدد JWKS على العنوان الداخلي `http://keycloak:8080/realms/eaw/protocol/openid-connect/certs`، بينما يبقى `iss` عامًا خلف TLS.
 
 ## قرار النشر
 
-يُمنع اعتبار `EAW_DEMO_MODE=true` وضع إنتاج. وضع Demo للعرض فقط، ولا يجوز ربطه ببيانات حقيقية. وضع Live الحالي في هذا المستودع مغلق عمدًا إلى أن تُنفذ الهوية وموائم Paperclip والتخزين الدائم.
+يُمنع اعتبار `EAW_DEMO_MODE=true` وضع إنتاج. وضع Demo للعرض فقط، ولا يجوز ربطه ببيانات حقيقية. يحتوي المستودع الآن على تحقق OIDC وواجهة دخول وإعداد Keycloak لـStaging، لكن ذلك لم يُختبر على مضيف Staging حقيقي. كما أن معظم مسارات بيانات الأعمال ما زالت مغلقة عمدًا (`503`) حتى اكتمال موائم Paperclip والتدقيق الدائم واختبارات التكامل؛ لا تفتح بيانات حقيقية بناءً على نجاح بناء الواجهة أو ملف Compose.
 
 ## ترتيب التنفيذ
 

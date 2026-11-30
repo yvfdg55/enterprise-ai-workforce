@@ -72,9 +72,27 @@ export const endpointCatalog = Object.entries(endpoints).map(([key, path]) => ({
   destructive: false,
 }));
 
+let accessTokenProvider: (() => Promise<string | null>) | null = null;
+
+export function setAccessTokenProvider(provider: (() => Promise<string | null>) | null) {
+  accessTokenProvider = provider;
+}
+
+async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (typeof window !== 'undefined' && accessTokenProvider) {
+    const target = new URL(url, window.location.origin);
+    if (target.origin === window.location.origin) {
+      const token = await accessTokenProvider();
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+    }
+  }
+  return fetch(url, { ...init, headers, credentials: 'same-origin' });
+}
+
 export async function probeApiEndpoint(path: string): Promise<{ status: number; body: string }> {
   try {
-    const response = await fetch(path, {
+    const response = await apiFetch(path, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
@@ -88,7 +106,7 @@ export async function probeApiEndpoint(path: string): Promise<{ status: number; 
 
 async function get<T>(url: string): Promise<ApiResult<T>> {
   try {
-    const response = await fetch(url, {
+    const response = await apiFetch(url, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
@@ -137,7 +155,7 @@ export async function submitDemoApprovalDecision(
   decision: 'approve' | 'reject',
 ): Promise<boolean> {
   try {
-    const response = await fetch(`${endpoints.approvals}/${encodeURIComponent(String(id))}/decision`, {
+    const response = await apiFetch(`${endpoints.approvals}/${encodeURIComponent(String(id))}/decision`, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -151,7 +169,7 @@ export async function submitDemoApprovalDecision(
 
 export async function createLiveAgent(payload: { name: string; role: string; title?: string }): Promise<boolean> {
   try {
-    const response = await fetch(endpoints.agents, {
+    const response = await apiFetch(endpoints.agents, {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
@@ -170,7 +188,7 @@ export async function createLiveAgent(payload: { name: string; role: string; tit
 
 export async function pauseLiveAgent(id: string | number): Promise<boolean> {
   try {
-    const response = await fetch(`${endpoints.agents}/${encodeURIComponent(String(id))}/pause`, {
+    const response = await apiFetch(`${endpoints.agents}/${encodeURIComponent(String(id))}/pause`, {
       method: 'POST',
       credentials: 'same-origin',
       headers: {

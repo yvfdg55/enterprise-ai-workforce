@@ -1,0 +1,95 @@
+{
+  "realm": "eaw",
+  "enabled": true,
+  "sslRequired": "external",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "roles": {
+    "realm": [
+      { "name": "eaw-user", "description": "Read-only EAW Console access" },
+      { "name": "eaw-admin", "description": "EAW operations subject to API authorization" },
+      { "name": "group-admin", "description": "Cross-company administration subject to API policy" },
+      { "name": "platform-admin", "description": "Platform-level tenant selection subject to API policy" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "eaw-api",
+      "name": "EAW API audience",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "eaw-console",
+      "name": "EAW Console",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "@@CONSOLE_ORIGIN@@",
+      "baseUrl": "@@CONSOLE_ORIGIN@@/",
+      "redirectUris": [
+        "@@CONSOLE_ORIGIN@@/auth/callback",
+        "@@CONSOLE_ORIGIN@@/auth/logout-callback"
+      ],
+      "webOrigins": ["@@CONSOLE_ORIGIN@@"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "@@CONSOLE_ORIGIN@@/auth/logout-callback"
+      },
+      "protocolMappers": [
+        {
+          "name": "EAW API audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "eaw-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "EAW realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "usermodel.realmRoleMapping.rolePrefix": "",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "EAW company scope",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "company_ids",
+            "claim.name": "company_ids",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ]
+}
