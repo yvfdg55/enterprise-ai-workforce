@@ -18,6 +18,8 @@ from pydantic import BaseModel, ConfigDict
 
 from runtime.security import Principal, authenticate, authorize_company
 from runtime.observability import install_observability
+from runtime.audit import AuditEvent, AuditStore
+from runtime.paperclip import PaperclipClient, PaperclipContractError
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEMO_COMPANY_ID = "company-a"
@@ -160,6 +162,8 @@ _DEMO_AUDIT: list[dict] = [
     }
 ]
 
+_audit_store: AuditStore | None = None
+
 
 class ApprovalDecisionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -198,6 +202,57 @@ def _company_record(company_id: str) -> dict:
 def _items_envelope(items: list[dict], company_id: str) -> dict:
     scoped = [item for item in items if item.get("company_id", item.get("id")) == company_id]
     return _envelope({"items": deepcopy(scoped), "total": len(scoped)})
+
+
+def _live_paperclip(company_id: str) -> PaperclipClient:
+    base_url = os.environ.get("PAPERCLIP_BASE_URL", "").strip()
+    token = os.environ.get("PAPERCLIP_TOKEN", "").strip()
+    if not base_url or not token:
+        raise HTTPException(status_code=503, detail="Live Paperclip integration is not configured")
+    try:
+        return PaperclipClient(
+            base_url=base_url,
+            token=token,
+            company_id=company_id,
+            timeout_seconds=float(os.environ.get("PAPERCLIP_TIMEOUT_SECONDS", "15")),
+        )
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Live Paperclip integration is invalid") from exc
+
+
+def _audit_live_read(principal: Principal, company_id: str, correlation_id: str) -> None:
+    global _audit_store
+    try:
+        if _audit_store is None:
+            _audit_store = AuditStore.from_environment()
+        _audit_store.append(
+            AuditEvent(
+                event_type="api.agents.read",
+                actor_subject=principal.subject,
+                company_id=company_id,
+                correlation_id=correlation_id,
+                decision="allowed",
+                metadata={"source": "paperclip", "operation": "list_agents"},
+            )
+        )
+    except Exception as exc:
+        if os.environ.get("EAW_AUDIT_REQUIRED", "true").strip().lower() in {"1", "true", "yes", "on"}:
+            raise HTTPException(status_code=503, detail="Audit persistence is unavailable") from exc
+
+
+def _live_items_envelope(items: list[dict]) -> dict:
+    return {
+        "mode": "live",
+        "source": {"name": "paperclip", "id": "company-scoped-agent-roster"},
+        "integrations": {
+            name: {
+                "status": "ready" if name == "paperclip" else "not_configured",
+                "reason": "Verified live integration" if name == "paperclip" else "Not required for this read",
+            }
+            for name in INTEGRATION_NAMES
+        },
+        "data": {"items": items, "total": len(items)},
+    }
 
 
 @app.get("/api/v1/health")
@@ -257,8 +312,19 @@ def companies(company_id: str | None = None, principal: Principal = Depends(_pri
 
 
 @app.get("/api/v1/agents")
-def agents(company_id: str | None = None, principal: Principal = Depends(_principal)) -> dict:
-    _require_demo_mode()
+def agents(
+    company_id: str | None = None,
+    principal: Principal = Depends(_principal),
+    correlation_id: str | None = Header(default=None, alias="X-Correlation-ID"),
+) -> dict:
+    if not _demo_enabled():
+        scope = _company_scope(company_id, principal)
+        try:
+            live_agents = _live_paperclip(scope).list_agents()
+        except PaperclipContractError as exc:
+            raise HTTPException(status_code=503, detail="Live Paperclip agent roster is unavailable") from exc
+        _audit_live_read(principal, scope, correlation_id or "api-agents-read")
+        return _live_items_envelope(live_agents)
     scope = _company_scope(company_id, principal)
     return _items_envelope(_DEMO_AGENTS, scope)
 
@@ -344,3 +410,5 @@ def _reset_demo_state_for_tests() -> None:
             "data_classification": "synthetic_demo",
         }
     )
+    global _audit_store
+    _audit_store = None

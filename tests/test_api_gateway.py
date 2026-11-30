@@ -6,7 +6,7 @@ import os
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import urlsplit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +15,12 @@ sys.path.insert(0, str(PROJECT_ROOT))
 import runtime.api.app as api  # noqa: E402
 
 
-def request(method: str, path: str, payload: dict | None = None) -> tuple[int, dict]:
+def request(
+    method: str,
+    path: str,
+    payload: dict | None = None,
+    headers: dict[str, str] | None = None,
+) -> tuple[int, dict]:
     """Invoke the ASGI app without an optional HTTP client dependency."""
     parsed = urlsplit(path)
     body = b"" if payload is None else json.dumps(payload).encode("utf-8")
@@ -30,6 +35,9 @@ def request(method: str, path: str, payload: dict | None = None) -> tuple[int, d
     async def send(message: dict) -> None:
         sent.append(message)
 
+    request_headers = [(b"host", b"testserver"), (b"content-type", b"application/json")]
+    for name, value in (headers or {}).items():
+        request_headers.append((name.lower().encode("ascii"), value.encode("utf-8")))
     scope = {
         "type": "http",
         "asgi": {"version": "3.0", "spec_version": "2.3"},
@@ -40,7 +48,7 @@ def request(method: str, path: str, payload: dict | None = None) -> tuple[int, d
         "raw_path": parsed.path.encode("ascii"),
         "query_string": parsed.query.encode("ascii"),
         "root_path": "",
-        "headers": [(b"host", b"testserver"), (b"content-type", b"application/json")],
+        "headers": request_headers,
         "client": ("127.0.0.1", 12345),
         "server": ("testserver", 80),
         "state": {},
@@ -194,6 +202,74 @@ class ApiGatewaySafetyTests(unittest.TestCase):
             self.assertNotIn(secret, serialized)
         for variable_name in secret_values:
             self.assertNotIn(variable_name, serialized)
+
+    def test_live_agents_use_scoped_paperclip_and_audit_read(self) -> None:
+        principal = api.Principal("live-user", frozenset({"company-agent"}), frozenset({"company-a"}), {})
+        paperclip = Mock()
+        paperclip.list_agents.return_value = [{"id": "agent-1", "name": "Finance analyst"}]
+        audit_store = Mock()
+        with patch.dict(
+            os.environ,
+            {
+                "EAW_DEMO_MODE": "false",
+                "EAW_AUDIT_REQUIRED": "true",
+                "PAPERCLIP_BASE_URL": "https://paperclip.internal",
+                "PAPERCLIP_TOKEN": "server-secret",
+            },
+        ), patch.object(api, "authenticate", return_value=principal), patch.object(
+            api, "PaperclipClient", return_value=paperclip
+        ) as client_factory, patch.object(api.AuditStore, "from_environment", return_value=audit_store):
+            status, response = request("GET", "/api/v1/agents?company_id=company-a", headers={"X-Correlation-ID": "corr-1"})
+
+        self.assertEqual(status, 200)
+        self.assertEqual(response["mode"], "live")
+        self.assertEqual(response["source"]["name"], "paperclip")
+        self.assertEqual(response["data"]["items"][0]["id"], "agent-1")
+        client_factory.assert_called_once()
+        self.assertEqual(client_factory.call_args.kwargs["company_id"], "company-a")
+        paperclip.list_agents.assert_called_once_with()
+        audit_store.append.assert_called_once()
+        self.assertEqual(audit_store.append.call_args.args[0].correlation_id, "corr-1")
+
+    def test_live_agents_reject_cross_company_scope_before_paperclip(self) -> None:
+        principal = api.Principal("live-user", frozenset({"company-agent"}), frozenset({"company-a"}), {})
+        with patch.dict(os.environ, {"EAW_DEMO_MODE": "false"}), patch.object(
+            api, "authenticate", return_value=principal
+        ), patch.object(api, "PaperclipClient") as client_factory:
+            status, response = request("GET", "/api/v1/agents?company_id=company-b")
+
+        self.assertEqual(status, 403)
+        self.assertIn("not authorized", response["detail"])
+        client_factory.assert_not_called()
+
+    def test_live_agents_fail_closed_when_paperclip_is_unconfigured_or_invalid(self) -> None:
+        principal = api.Principal("live-user", frozenset({"company-agent"}), frozenset({"company-a"}), {})
+        with patch.dict(
+            os.environ,
+            {"EAW_DEMO_MODE": "false", "PAPERCLIP_BASE_URL": "", "PAPERCLIP_TOKEN": ""},
+        ), patch.object(api, "authenticate", return_value=principal), patch.object(api, "PaperclipClient") as client_factory:
+            status, response = request("GET", "/api/v1/agents?company_id=company-a")
+        self.assertEqual(status, 503)
+        self.assertIn("not configured", response["detail"])
+        client_factory.assert_not_called()
+
+        paperclip = Mock()
+        paperclip.list_agents.side_effect = api.PaperclipContractError("invalid upstream contract")
+        with patch.dict(
+            os.environ,
+            {
+                "EAW_DEMO_MODE": "false",
+                "PAPERCLIP_BASE_URL": "https://paperclip.internal",
+                "PAPERCLIP_TOKEN": "server-secret",
+            },
+        ), patch.object(api, "authenticate", return_value=principal), patch.object(
+            api, "PaperclipClient", return_value=paperclip
+        ):
+            status, response = request("GET", "/api/v1/agents?company_id=company-a")
+        self.assertEqual(status, 503)
+        self.assertIn("unavailable", response["detail"])
+        paperclip.create_agent.assert_not_called()
+        paperclip.pause_agent.assert_not_called()
 
 
 if __name__ == "__main__":
